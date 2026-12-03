@@ -116,6 +116,9 @@ class TournamentRecord {
   final TournamentFormat format;
   final GameType gameType;
   final X01Rules rules;
+
+  /// Abweichendes Format (Legs) für die Gruppenphase; `null` = wie [rules].
+  final MatchFormat? groupFormat;
   final bool isPublic;
   final TournamentStatus status;
   final TournamentTrash? trash;
@@ -140,6 +143,7 @@ class TournamentRecord {
     required this.format,
     required this.gameType,
     required this.rules,
+    this.groupFormat,
     required this.isPublic,
     required this.status,
     required this.inviteCode,
@@ -156,6 +160,8 @@ class TournamentRecord {
   TournamentRecord copyWith({
     String? name,
     X01Rules? rules,
+    MatchFormat? groupFormat,
+    bool clearGroupFormat = false,
     bool? isPublic,
     TournamentStatus? status,
     List<Participant>? registrations,
@@ -173,6 +179,7 @@ class TournamentRecord {
         format: format,
         gameType: gameType,
         rules: rules ?? this.rules,
+        groupFormat: clearGroupFormat ? null : (groupFormat ?? this.groupFormat),
         isPublic: isPublic ?? this.isPublic,
         status: status ?? this.status,
         inviteCode: inviteCode,
@@ -186,12 +193,18 @@ class TournamentRecord {
         trash: restore ? null : (trash ?? this.trash),
       );
 
+  /// Regeln für eine Begegnung des Turniers: In der Gruppenphase gilt – falls
+  /// gesetzt – das eigene Format ([groupFormat]), sonst [rules].
+  X01Rules rulesFor({required bool groupPhase}) =>
+      groupPhase && groupFormat != null ? rules.copyWith(format: groupFormat) : rules;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
         'format': format.name,
         'gameType': gameType.name,
         'rules': rules.toJson(),
+        if (groupFormat != null) 'groupFormat': groupFormat!.toJson(),
         'isPublic': isPublic,
         if (trash != null) 'trash': trash!.toJson(),
         'status': status.name,
@@ -211,6 +224,9 @@ class TournamentRecord {
         format: TournamentFormat.values.byName(j['format'] as String),
         gameType: GameType.values.byName(j['gameType'] as String),
         rules: X01Rules.fromJson(Map<String, dynamic>.from(j['rules'] as Map)),
+        groupFormat: j['groupFormat'] == null
+            ? null
+            : MatchFormat.fromJson(Map<String, dynamic>.from(j['groupFormat'] as Map)),
         isPublic: j['isPublic'] as bool? ?? false,
         trash: j['trash'] == null ? null : TournamentTrash.fromJson(
           Map<String, dynamic>.from(j['trash'] as Map),

@@ -20,6 +20,9 @@ class RulesEditor extends StatelessWidget {
   final ValueChanged<bool>? onSkipAhead;
   final bool allowTraining;
 
+  /// Abweichende Beschriftung der Legs-Auswahl (z. B. für die K.-o.-Phase).
+  final String? legsLabel;
+
   const RulesEditor({
     super.key,
     required this.gameType,
@@ -31,6 +34,7 @@ class RulesEditor extends StatelessWidget {
     this.onCutThroat,
     this.onSkipAhead,
     this.allowTraining = true,
+    this.legsLabel,
   });
 
   static const _bestOfOptions = [1, 3, 5, 7, 9, 11];
@@ -108,7 +112,7 @@ class RulesEditor extends StatelessWidget {
                 key: const Key('bestOf'),
                 value: _bestOfOptions.contains(bestOf) ? bestOf : null,
                 decoration: InputDecoration(
-                    labelText: rules.format.usesSets ? 'Legs je Satz (Best of)' : 'Legs (Best of)'),
+                    labelText: legsLabel ?? (rules.format.usesSets ? 'Legs je Satz (Best of)' : 'Legs (Best of)')),
                 items: [
                   for (final n in _bestOfOptions)
                     DropdownMenuItem(value: n, child: Text('Best of $n')),
@@ -149,6 +153,31 @@ class RulesEditor extends StatelessWidget {
           onChanged: onSkipAhead,
         ),
     ]);
+  }
+}
+
+/// Auswahl "Best of N Legs" für die Gruppenphase; `null` = wie die K.-o.-Phase.
+class GroupLegsPicker extends StatelessWidget {
+  final MatchFormat? value;
+  final ValueChanged<MatchFormat?> onChanged;
+  const GroupLegsPicker({super.key, required this.value, required this.onChanged});
+
+  static const options = [1, 3, 5, 7];
+
+  @override
+  Widget build(BuildContext context) {
+    final current = value == null ? 0 : value!.bestOfLegsCount;
+    return DropdownButtonFormField<int>(
+      key: const Key('groupLegs'),
+      isExpanded: true,
+      value: current == 0 || options.contains(current) ? current : null,
+      decoration: const InputDecoration(labelText: 'Legs in der Gruppenphase (Best of)'),
+      items: [
+        const DropdownMenuItem(value: 0, child: Text('Wie in der K.-o.-Phase')),
+        for (final n in options) DropdownMenuItem(value: n, child: Text('Best of $n')),
+      ],
+      onChanged: (v) => onChanged(v == null || v == 0 ? null : MatchFormat.bestOfLegs(v)),
+    );
   }
 }
 

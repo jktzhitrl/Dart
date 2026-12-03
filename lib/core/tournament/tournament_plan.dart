@@ -197,6 +197,11 @@ class TournamentPlan {
     fixtures = GroupStage.fixtures(groups);
   }
 
+  /// Gehört die Begegnung [matchId] zur Gruppenphase (nicht zur K.-o.-Runde)?
+  bool isGroupMatch(String matchId) =>
+      format == TournamentFormat.groupsKnockout &&
+      fixtures.any((f) => f.id == matchId && f.group != null);
+
   bool get hasResults =>
       (bracket?.matches.any((m) => m.winnerId != null && !m.isBye) ?? false) ||
       fixtures.any((f) => f.isPlayed);

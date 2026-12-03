@@ -68,6 +68,7 @@ class TournamentService {
     required TournamentFormat format,
     required GameType gameType,
     required X01Rules rules,
+    MatchFormat? groupFormat,
     bool isPublic = true,
     int boardCount = 2,
   }) async {
@@ -78,6 +79,7 @@ class TournamentService {
       format: format,
       gameType: gameType,
       rules: rules,
+      groupFormat: format == TournamentFormat.groupsKnockout ? groupFormat : null,
       isPublic: isPublic,
       status: TournamentStatus.registration,
       inviteCode: _inviteCode(isPublic: isPublic),
@@ -88,6 +90,29 @@ class TournamentService {
     final saved = await repo.saveTournament(t);
     await repo.setMember(saved.id, TournamentMember(by.uid, by.displayName, Role.director));
     await _log(by, 'tournament.create', tournamentId: saved.id, detail: saved.name);
+    return saved;
+  }
+
+  /// Ändert das Spielformat (Legs) des Turniers und der Gruppenphase – nur bis
+  /// zur Veröffentlichung der Auslosung, damit laufende Spiele nicht betroffen sind.
+  Future<TournamentRecord> updateFormats(
+    AppUser by,
+    TournamentRecord t, {
+    required MatchFormat format,
+    MatchFormat? groupFormat,
+  }) async {
+    final role = await roleIn(by, t);
+    _require(role, Permission.runDraw);
+    if (t.published || t.status == TournamentStatus.running || t.status == TournamentStatus.finished) {
+      throw StateError('Das Format kann nach der Veröffentlichung nicht mehr geändert werden.');
+    }
+    final saved = await repo.saveTournament(t.copyWith(
+      rules: t.rules.copyWith(format: format),
+      groupFormat: t.format == TournamentFormat.groupsKnockout ? groupFormat : null,
+      clearGroupFormat: t.format != TournamentFormat.groupsKnockout || groupFormat == null,
+    ));
+    await _log(by, 'tournament.formats', tournamentId: t.id,
+        detail: 'Legs ${format.legsToWinSet}${groupFormat == null ? '' : ' / Gruppe ${groupFormat.legsToWinSet}'}');
     return saved;
   }
 
@@ -260,7 +285,9 @@ class TournamentService {
       isPublic: t.isPublic,
       x01: t.gameType.isX01
           ? X01Match(
-              rules: t.rules.copyWith(startScore: t.gameType.startScore),
+              rules: t
+                  .rulesFor(groupPhase: t.plan!.isGroupMatch(pm.id))
+                  .copyWith(startScore: t.gameType.startScore),
               playerIds: players.map((p) => p.id).toList(),
               firstStarter: firstStarter)
           : null,
