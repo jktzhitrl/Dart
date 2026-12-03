@@ -258,6 +258,7 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
   TournamentFormat _format = TournamentFormat.singleElimination;
   GameType _game = GameType.x501;
   X01Rules _rules = const X01Rules();
+  MatchFormat? _groupFormat;
   bool _public = true;
   int _boards = 2;
   bool _busy = false;
@@ -281,6 +282,7 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
             format: _format,
             gameType: _game,
             rules: _rules,
+            groupFormat: _format == TournamentFormat.groupsKnockout ? _groupFormat : null,
             isPublic: _public,
             boardCount: _boards,
           );
@@ -317,9 +319,14 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
           allowTraining: false,
           gameType: _game,
           rules: _rules,
+          legsLabel: _format == TournamentFormat.groupsKnockout ? 'Legs in der K.-o.-Phase (Best of)' : null,
           onGameType: (g) => setState(() => _game = g),
           onRules: (r) => setState(() => _rules = r),
         ),
+        if (_format == TournamentFormat.groupsKnockout) ...[
+          const SizedBox(height: 12),
+          GroupLegsPicker(value: _groupFormat, onChanged: (f) => setState(() => _groupFormat = f)),
+        ],
         const SizedBox(height: 12),
         Row(children: [
           const Expanded(child: Text('Anzahl Dartboards')),
@@ -570,6 +577,9 @@ class _Overview extends StatelessWidget {
             Text(t.format.label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text('${t.gameType.label}${t.gameType.isX01 ? ' · ${t.rules.label.split('·').last.trim()} · ${t.rules.format.label}' : ''}'),
+            if (t.groupFormat != null && t.gameType.isX01)
+              Text('Gruppenphase: ${t.groupFormat!.label} · K.-o.-Phase: ${t.rules.format.label}',
+                  key: const Key('formatSummary'), style: TextStyle(color: AppColors.textDim)),
             const SizedBox(height: 4),
             Text('Status: ${statusLabel(t.status)} · ${t.boards.length} Boards',
                 style: TextStyle(color: AppColors.textDim)),
@@ -752,7 +762,16 @@ class _DrawControls extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Auslosung', style: Theme.of(context).textTheme.titleMedium),
+          Row(children: [
+            Expanded(child: Text('Auslosung', style: Theme.of(context).textTheme.titleMedium)),
+            if (!t.published && t.gameType.isX01)
+              TextButton.icon(
+                key: const Key('editFormats'),
+                icon: const Icon(Icons.tune),
+                label: const Text('Legs ändern'),
+                onPressed: () => _editFormats(context, svc, user),
+              ),
+          ]),
           const SizedBox(height: 8),
           if (plan == null)
             FilledButton.icon(
@@ -792,6 +811,54 @@ class _DrawControls extends StatelessWidget {
         ]),
       ),
     );
+  }
+
+  /// Dialog: Legs (Best of) für das Turnier bzw. die K.-o.-Phase und – bei
+  /// Gruppen + K.-o. – getrennt für die Gruppenphase.
+  Future<void> _editFormats(BuildContext context, TournamentService svc, AppUser user) async {
+    var main = t.rules.format;
+    var group = t.groupFormat;
+    final groups = t.format == TournamentFormat.groupsKnockout;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('Legs (Best of)'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (groups) ...[
+                GroupLegsPicker(value: group, onChanged: (f) => set(() => group = f)),
+                const SizedBox(height: 12),
+              ],
+              DropdownButtonFormField<int>(
+                key: const Key('mainLegs'),
+                isExpanded: true,
+                value: [1, 3, 5, 7, 9, 11].contains(main.bestOfLegsCount) ? main.bestOfLegsCount : null,
+                decoration: InputDecoration(
+                    labelText: groups ? 'Legs in der K.-o.-Phase (Best of)' : 'Legs (Best of)'),
+                items: [
+                  for (final n in [1, 3, 5, 7, 9, 11]) DropdownMenuItem(value: n, child: Text('Best of $n')),
+                ],
+                onChanged: (v) => set(() => main = MatchFormat(
+                    legsToWinSet: (v ?? 3) ~/ 2 + 1, setsToWin: main.setsToWin)),
+              ),
+              const SizedBox(height: 8),
+              const Text('Änderungen sind nur bis zur Veröffentlichung der Auslosung möglich.',
+                  style: TextStyle(fontSize: 12)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abbrechen')),
+            FilledButton(
+                key: const Key('saveFormats'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Speichern')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    await run(() => svc.updateFormats(user, t, format: main, groupFormat: group));
   }
 
   Future<PlanOptions?> _askOptions(BuildContext context, TournamentRecord t) async {

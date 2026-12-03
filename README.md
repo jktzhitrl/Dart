@@ -13,7 +13,7 @@ und Echtzeit-Ansicht für alle Spieler auf dem eigenen Gerät.
 | Bereich | Umfang |
 |---|---|
 | Spielmodi | 301, 501, 701, 1001, Cricket (auch Cut-Throat), Around the Clock, Training |
-| Regeln | Single/Double/Master In & Out, Best of 1–11, Legs **und** Sätze, wechselnder oder fester Anwurf, Bull-Off im Entscheidungsleg – pro Turnier oder Begegnung |
+| Regeln | Single/Double/Master In & Out, Best of 1–11, Legs **und** Sätze (bei Gruppen + K.-o. mit eigener Legs-Anzahl für die Gruppenphase), wechselnder oder fester Anwurf, Bull-Off im Entscheidungsleg – pro Turnier oder Begegnung |
 | Eingabe | **Modus A:** jeder Dart einzeln (interaktive Dartscheibe oder Tasten, Live-Zwischenstand der Aufnahme) · **Modus B:** nur Summe, optional Dartzahl/Doppelversuche · Undo, letzte Aufnahme bearbeiten, Pause, automatischer Spielerwechsel, Bust- und Checkout-Prüfung |
 | Checkout | regelbasierter Algorithmus (alle 1–3-Dart-Wege, Double/Master/Single Out), Varianten *Standard, Wenigste Darts, Lieblingsdoppel, Sichere Route, Alternative*, berücksichtigt die verbleibenden Darts der Aufnahme |
 | Statistik | 3-Dart-Ø, First-9, 180/140+/100+, Checkout-Quote/-Höchstwert/-Ø, Doppelquote je Feld, bestes/schlechtestes Leg, Siege/Niederlagen – je Spiel, Turnier, Karriere; nicht berechenbare Werte erscheinen als **„n/v“** statt erfundener Zahlen |

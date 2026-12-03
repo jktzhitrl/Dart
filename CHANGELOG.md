@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* **Gruppenphase mit weniger Legs als die K.-o.-Phase:** Bei „Gruppenphase + K.-o.“ lässt sich die Legs-Anzahl
+  (Best of 1/3/5/7) für die Gruppenphase getrennt festlegen – beim Anlegen und bis zur Veröffentlichung der
+  Auslosung auch nachträglich („Legs ändern“). Jedes Gruppenspiel startet automatisch mit dem Gruppenformat,
+  K.-o.-Spiele mit dem Turnierformat.
+
 * **Neues Eingabe-Interface beim Spiel:** Scoreboard und Eingabe passen auf Handy, Tablet und Desktop ohne
   Scrollen auf einen Bildschirm (Handy hochkant: kompaktes Scoreboard oben mit fester Höhe, Eingabe darunter;
   Tablet quer: Scoreboard links, Eingabe rechts). Aufnahme-Leiste mit den drei Darts, Summe und Rest,
