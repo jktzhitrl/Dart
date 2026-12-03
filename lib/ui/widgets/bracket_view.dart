@@ -34,7 +34,7 @@ class BracketView extends StatelessWidget {
           child: Card(
             color: AppColors.accentDim,
             child: ListTile(
-              leading: const Icon(Icons.emoji_events, color: AppColors.warning),
+              leading: Icon(Icons.emoji_events, color: AppColors.warning),
               title: Text('Turniersieger: ${names[bracket.championId] ?? bracket.championId}',
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             ),
@@ -89,7 +89,7 @@ class _RoundColumn extends StatelessWidget {
       child: SizedBox(
         width: 210,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w700)),
+          Text(label, style: TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           for (final m in matches)
             Padding(
@@ -136,7 +136,7 @@ class _MatchBox extends StatelessWidget {
                   fontStyle: dim ? FontStyle.italic : null)),
         ),
         if (score != null) Text('$score', style: const TextStyle(fontWeight: FontWeight.w800)),
-        if (isWinner) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.check, size: 16, color: AppColors.accent)),
+        if (isWinner) Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.check, size: 16, color: AppColors.accent)),
       ]),
     );
   }
@@ -157,7 +157,7 @@ class _MatchBox extends StatelessWidget {
                   ? AppColors.danger
                   : playable
                       ? AppColors.accent
-                      : const Color(0xFF22302A),
+                      : AppColors.border,
               width: playable || running ? 2 : 1),
         ),
         child: Column(children: [

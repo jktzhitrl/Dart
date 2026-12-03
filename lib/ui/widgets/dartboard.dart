@@ -84,7 +84,7 @@ class _BoardPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = math.min(size.width, size.height) / 2 * DartboardGeometry.boardScale;
     final paint = Paint()..style = PaintingStyle.fill;
-    canvas.drawCircle(center, radius * 1.08, paint..color = const Color(0xFF050606));
+    canvas.drawCircle(center, radius * 1.14, paint..color = const Color(0xFF050606));
 
     void ring(double inner, double outer, Color color, int i) {
       final start = (-90 + i * 18 - 9) * math.pi / 180;

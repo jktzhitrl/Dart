@@ -66,7 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.track_changes, size: 72, color: AppColors.accent),
+                Icon(Icons.track_changes, size: 72, color: AppColors.accent),
                 const SizedBox(height: 12),
                 Text('Darts Tournament Manager Pro',
                     textAlign: TextAlign.center,
@@ -75,11 +75,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 Text(
                   services.isRemote ? 'Live-Synchronisierung über Firebase' : 'Demo-Modus (lokale Daten, ohne Server)',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textDim),
+                  style: TextStyle(color: AppColors.textDim),
                 ),
                 if (services.firebaseError != null) ...[
                   const SizedBox(height: 8),
-                  Text(services.firebaseError!, style: const TextStyle(color: AppColors.warning)),
+                  Text(services.firebaseError!, style: TextStyle(color: AppColors.warning)),
                 ],
                 const SizedBox(height: 28),
                 if (auth.supportsPassword) ...[
@@ -155,7 +155,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+                    child: Text(_error!, style: TextStyle(color: AppColors.danger)),
                   ),
               ],
             ),

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/models/rules.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
+import '../app_settings.dart';
 import '../theme.dart';
 import '../widgets/scoreboard.dart';
 import 'scoring_screen.dart';
@@ -23,20 +24,66 @@ class LiveScreen extends StatelessWidget {
         final all = snap.data!;
         final live = all.where((m) => m.status != MatchStatus.confirmed).toList();
         final done = all.where((m) => m.status == MatchStatus.confirmed).take(10).toList();
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          Text('Live-Spiele', style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          if (live.isEmpty)
-            const Card(child: ListTile(title: Text('Aktuell läuft kein Spiel.'), leading: Icon(Icons.sports_bar))),
-          for (final m in live) MatchTile(match: m),
-          if (done.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text('Zuletzt beendet', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            for (final m in done) MatchTile(match: m),
-          ],
-        ]);
+        return ListenableBuilder(
+          listenable: AppSettings.instance,
+          builder: (context, _) {
+            final grid = AppSettings.instance.liveGrid;
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              Row(children: [
+                Expanded(child: Text('Live-Spiele', style: Theme.of(context).textTheme.headlineSmall)),
+                SegmentedButton<bool>(
+                  key: const Key('liveViewToggle'),
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: false, icon: Icon(Icons.view_list), tooltip: 'Liste'),
+                    ButtonSegment(value: true, icon: Icon(Icons.grid_view), tooltip: 'Raster'),
+                  ],
+                  selected: {grid},
+                  onSelectionChanged: (v) => AppSettings.instance.setLiveGrid(v.first),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              if (live.isEmpty)
+                const Card(child: ListTile(title: Text('Aktuell läuft kein Spiel.'), leading: Icon(Icons.sports_bar))),
+              if (grid)
+                Wrap(spacing: 12, runSpacing: 12, children: [
+                  for (final m in live) _LiveTile(match: m),
+                ])
+              else
+                for (final m in live) MatchTile(match: m),
+              if (done.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text('Zuletzt beendet', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                for (final m in done) MatchTile(match: m),
+              ],
+            ]);
+          },
+        );
       },
+    );
+  }
+}
+
+/// Kachel mit kompaktem Scoreboard für die Raster-Ansicht (mehrere Boards nebeneinander).
+class _LiveTile extends StatelessWidget {
+  final MatchRecord match;
+  const _LiveTile({required this.match});
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 420,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.push(
+              context, MaterialPageRoute(builder: (_) => LiveMatchScreen(matchId: match.id))),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: ScoreboardView(match: match, layoutOverride: ScoreLayout.compact),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -132,6 +179,7 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
           appBar: _tv
               ? null
               : AppBar(title: Text(m == null ? 'Spiel' : m.players.map((p) => p.name).join(' – ')), actions: [
+                  const LayoutMenuButton(),
                   IconButton(tooltip: 'Vollbild / TV-Modus', icon: const Icon(Icons.fullscreen), onPressed: _toggleTv),
                   IconButton(
                     tooltip: 'Eingabe',

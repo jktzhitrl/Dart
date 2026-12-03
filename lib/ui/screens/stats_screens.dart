@@ -27,14 +27,14 @@ class StatTile extends StatelessWidget {
       decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFF22302A))),
+          border: Border.all(color: AppColors.border)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(color: AppColors.textDim, fontSize: 12)),
+        Text(label, style: TextStyle(color: AppColors.textDim, fontSize: 12)),
         const SizedBox(height: 4),
         Text(value,
             style: bigNumber.copyWith(
                 fontSize: 26, color: unavailable ? AppColors.textDim : AppColors.accent)),
-        if (hint != null) Text(hint!, style: const TextStyle(color: AppColors.textDim, fontSize: 11)),
+        if (hint != null) Text(hint!, style: TextStyle(color: AppColors.textDim, fontSize: 11)),
       ]),
     );
   }
@@ -77,7 +77,7 @@ class StatsGrid extends StatelessWidget {
       Text('Doppelquote je Feld', style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 8),
       if (s.doubleStats == null || s.doubleStats!.isEmpty)
-        const Text(
+        Text(
             'Nicht verfügbar – dafür sind Einzeldart-Daten (Eingabe pro Wurf) nötig.',
             style: TextStyle(color: AppColors.textDim))
       else
@@ -258,7 +258,7 @@ class LeaderboardView extends StatelessWidget {
           ].where((r) => r.$2.legsPlayed > 0).toList()
             ..sort((a, b) => (b.$2.threeDartAverage ?? 0).compareTo(a.$2.threeDartAverage ?? 0));
           if (rows.isEmpty) {
-            return const Center(child: Text('Noch keine Ergebnisse.', style: TextStyle(color: AppColors.textDim)));
+            return Center(child: Text('Noch keine Ergebnisse.', style: TextStyle(color: AppColors.textDim)));
           }
           return ListView(padding: const EdgeInsets.all(16), children: [
             Card(
@@ -303,7 +303,7 @@ class PlayersView extends StatelessWidget {
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
         final players = snap.data!;
         if (players.isEmpty) {
-          return const Center(child: Text('Noch keine Spieler.', style: TextStyle(color: AppColors.textDim)));
+          return Center(child: Text('Noch keine Spieler.', style: TextStyle(color: AppColors.textDim)));
         }
         return ListView(padding: const EdgeInsets.all(16), children: [
           for (final p in players)

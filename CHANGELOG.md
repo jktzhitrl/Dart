@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+* **Darstellung** (Einstellungen → Darstellung, pro Gerät gespeichert): vier Farbthemen (Grün, Blau, Rot, Gold),
+  Hell/Dunkel/System, drei Scoreboard-Layouts (Klassisch, Kompakt, Breitbild; Schnellwechsel im Menü der
+  Spielansicht), Live-Spiele als Raster mit mehreren Boards nebeneinander, Animationen abschaltbar.
+* Moderneres Scoreboard: Verlaufskarten mit Leuchtrand für den aktiven Spieler, weich zählende Restpunkte,
+  Effekt-Plaketten bei 180, 140+, Checkout und Bust, stabile Avatar-Farbe je Spieler.
+
 ## 0.1.0
 
 Erste Version – Phasen 1–6 als lauffähiger, getesteter Code:

@@ -258,6 +258,7 @@ class _ScoringScreenState extends State<ScoringScreen> {
             title: Text([if (widget.boardTablet != null) widget.boardTablet!,
               m.players.map((p) => p.name).join(' – ')].join(' · ')),
             actions: [
+              const LayoutMenuButton(),
               if (widget.boardTablet == null) IconButton(
                 tooltip: 'TV-Modus',
                 icon: const Icon(Icons.tv),
@@ -391,7 +392,7 @@ class _ScoringScreenState extends State<ScoringScreen> {
       if (kind == _InputKind.board)
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
+            constraints: const BoxConstraints(maxWidth: 560),
             child: Column(children: [
               DartboardInput(enabled: active, onDart: (d) => _addDart(m, d)),
               const SizedBox(height: 8),
@@ -412,7 +413,7 @@ class _ScoringScreenState extends State<ScoringScreen> {
           onSubmit: (e) => _submitTotal(m, e),
         ),
       if (kind == _InputKind.total && m.draft.isNotEmpty)
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 8),
           child: Text('Es läuft eine Einzeldart-Aufnahme – bitte mit „Darts“/„Scheibe“ abschließen oder rückgängig machen.',
               style: TextStyle(color: AppColors.warning)),

@@ -105,7 +105,7 @@ class TournamentListScreen extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
                   child: ListTile(
-                    leading: const Icon(Icons.emoji_events, color: AppColors.accent),
+                    leading: Icon(Icons.emoji_events, color: AppColors.accent),
                     title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(
                         '${t.format.label} · ${t.gameType.label} · ${statusLabel(t.status)} · ${t.plan?.participants.length ?? t.registrations.length} Teilnehmer'),
@@ -503,7 +503,7 @@ Future<void> showInvite(BuildContext context, TournamentRecord t) async {
         SelectableText('Code: ${t.inviteCode}',
             key: const Key('inviteCodeText'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 4)),
         const SizedBox(height: 4),
-        SelectableText(link, style: const TextStyle(color: AppColors.textDim, fontSize: 12)),
+        SelectableText(link, style: TextStyle(color: AppColors.textDim, fontSize: 12)),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Schließen')),
@@ -527,7 +527,7 @@ class _Hint extends StatelessWidget {
   const _Hint(this.text);
   @override
   Widget build(BuildContext context) => Center(
-      child: Padding(padding: const EdgeInsets.all(24), child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textDim))));
+      child: Padding(padding: const EdgeInsets.all(24), child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textDim))));
 }
 
 // ------------------------------------------------------------------ Übersicht
@@ -571,7 +571,7 @@ class _Overview extends StatelessWidget {
             Text('${t.gameType.label}${t.gameType.isX01 ? ' · ${t.rules.label.split('·').last.trim()} · ${t.rules.format.label}' : ''}'),
             const SizedBox(height: 4),
             Text('Status: ${statusLabel(t.status)} · ${t.boards.length} Boards',
-                style: const TextStyle(color: AppColors.textDim)),
+                style: TextStyle(color: AppColors.textDim)),
             if (t.plan?.championId != null) ...[
               const SizedBox(height: 8),
               Text('🏆 Sieger: ${names[t.plan!.championId]}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
@@ -598,7 +598,7 @@ class _Overview extends StatelessWidget {
           }),
         ),
       if (registered && t.status == TournamentStatus.registration)
-        const ListTile(leading: Icon(Icons.check_circle, color: AppColors.accent), title: Text('Du bist angemeldet.')),
+        ListTile(leading: Icon(Icons.check_circle, color: AppColors.accent), title: Text('Du bist angemeldet.')),
       const SizedBox(height: 8),
       _Participants(t: t, role: role),
       const SizedBox(height: 16),
@@ -636,7 +636,7 @@ class _Participants extends StatelessWidget {
                 onPressed: () => _add(context, svc, user),
               ),
           ]),
-          if (list.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('Noch keine Teilnehmer.', style: TextStyle(color: AppColors.textDim))),
+          if (list.isEmpty) Padding(padding: EdgeInsets.all(8), child: Text('Noch keine Teilnehmer.', style: TextStyle(color: AppColors.textDim))),
           for (final p in list)
             ListTile(
               dense: true,
@@ -767,7 +767,7 @@ class _DrawControls extends StatelessWidget {
                     },
             ),
           if (plan != null && !t.published) ...[
-            const Text('Entwurf – bitte prüfen. Zwei Spieler antippen, um sie zu tauschen.',
+            Text('Entwurf – bitte prüfen. Zwei Spieler antippen, um sie zu tauschen.',
                 style: TextStyle(color: AppColors.warning)),
             const SizedBox(height: 8),
             _DrawPreview(t: t, plan: plan),
@@ -831,7 +831,7 @@ class _DrawControls extends StatelessWidget {
                     onChanged: (v) => set(() => advance = v ?? 2),
                   ),
                 ),
-                Text('→ ${((n + groupSize - 1) ~/ groupSize)} Gruppen', style: const TextStyle(color: AppColors.textDim)),
+                Text('→ ${((n + groupSize - 1) ~/ groupSize)} Gruppen', style: TextStyle(color: AppColors.textDim)),
               ],
               if (t.format == TournamentFormat.swiss)
                 ListTile(
@@ -848,7 +848,7 @@ class _DrawControls extends StatelessWidget {
               if (t.format == TournamentFormat.singleElimination || t.format == TournamentFormat.doubleElimination)
                 Text(
                     n.isOdd || (n & (n - 1)) != 0 ? 'Freilose werden automatisch vergeben.' : 'Keine Freilose nötig.',
-                    style: const TextStyle(color: AppColors.textDim)),
+                    style: TextStyle(color: AppColors.textDim)),
             ]),
           ),
           actions: [

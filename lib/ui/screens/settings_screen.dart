@@ -6,6 +6,7 @@ import '../../core/auth/permissions.dart';
 import '../../data/auth_service.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
+import '../app_settings.dart';
 import '../theme.dart';
 import 'login_screen.dart';
 
@@ -33,6 +34,8 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ),
+      const SizedBox(height: 8),
+      const AppearanceCard(),
       const SizedBox(height: 8),
       Card(
         child: ListTile(
@@ -119,7 +122,7 @@ class SettingsScreen extends StatelessWidget {
           stream: repo.watchAudit(),
           builder: (context, snap) {
             final list = (snap.data ?? const <AuditEntry>[]).take(30).toList();
-            if (list.isEmpty) return const Text('Keine Einträge.', style: TextStyle(color: AppColors.textDim));
+            if (list.isEmpty) return Text('Keine Einträge.', style: TextStyle(color: AppColors.textDim));
             return Card(
               child: Column(children: [
                 for (final e in list)
@@ -134,8 +137,115 @@ class SettingsScreen extends StatelessWidget {
         ),
       ],
       const SizedBox(height: 24),
-      const Text('Darts Tournament Manager Pro · Version 0.1.0',
+      Text('Darts Tournament Manager Pro · Version 0.1.0',
           textAlign: TextAlign.center, style: TextStyle(color: AppColors.textDim)),
     ]);
+  }
+}
+
+
+/// Darstellung: Farbthema, Hell/Dunkel, Scoreboard-Layout, Animationen, Live-Ansicht.
+class AppearanceCard extends StatelessWidget {
+  const AppearanceCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
+        final st = AppSettings.instance;
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(Icons.palette_outlined, color: AppColors.accent),
+                const SizedBox(width: 8),
+                Text('Darstellung', style: Theme.of(context).textTheme.titleMedium),
+              ]),
+              const SizedBox(height: 16),
+              Text('Farbthema', style: TextStyle(color: AppColors.textDim)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 12, runSpacing: 8, children: [
+                for (final p in AppPalette.values)
+                  Semantics(
+                    label: 'Farbthema ${p.label}',
+                    selected: st.palette == p,
+                    child: InkWell(
+                      key: Key('palette-${p.name}'),
+                      borderRadius: BorderRadius.circular(30),
+                      onTap: () => st.setPalette(p),
+                      child: Container(
+                        width: 56,
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(children: [
+                          AnimatedContainer(
+                            duration: st.duration(200),
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: p.accent,
+                              border: Border.all(
+                                  color: st.palette == p ? AppColors.text : Colors.transparent, width: 3),
+                            ),
+                            child: st.palette == p
+                                ? const Icon(Icons.check, size: 20, color: Colors.black)
+                                : null,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(p.label, style: const TextStyle(fontSize: 12)),
+                        ]),
+                      ),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 16),
+              Text('Helligkeit', style: TextStyle(color: AppColors.textDim)),
+              const SizedBox(height: 8),
+              SegmentedButton<ThemeMode>(
+                key: const Key('themeMode'),
+                segments: const [
+                  ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.brightness_auto), label: Text('System')),
+                  ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode), label: Text('Hell')),
+                  ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode), label: Text('Dunkel')),
+                ],
+                selected: {st.themeMode},
+                onSelectionChanged: (v) => st.setThemeMode(v.first),
+              ),
+              const SizedBox(height: 16),
+              Text('Scoreboard-Layout', style: TextStyle(color: AppColors.textDim)),
+              const SizedBox(height: 8),
+              SegmentedButton<ScoreLayout>(
+                key: const Key('scoreLayout'),
+                segments: [
+                  for (final l in ScoreLayout.values)
+                    ButtonSegment(value: l, icon: Icon(l.icon), label: Text(l.label)),
+                ],
+                selected: {st.layout},
+                onSelectionChanged: (v) => st.setLayout(v.first),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                key: const Key('liveGrid'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Live-Spiele als Raster'),
+                subtitle: const Text('Mehrere Spiele (Boards) nebeneinander statt als Liste.'),
+                value: st.liveGrid,
+                onChanged: st.setLiveGrid,
+              ),
+              SwitchListTile(
+                key: const Key('animations'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Animationen'),
+                subtitle: const Text('Zahlen zählen weich, Effekte bei 180 und Checkout.'),
+                value: st.animations,
+                onChanged: st.setAnimations,
+              ),
+            ]),
+          ),
+        );
+      },
+    );
   }
 }

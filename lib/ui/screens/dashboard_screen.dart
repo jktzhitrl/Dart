@@ -204,7 +204,7 @@ class _Standings extends StatelessWidget {
       }
       lines.add(Card(
           child: ListTile(
-        leading: const Icon(Icons.leaderboard, color: AppColors.accent),
+        leading: Icon(Icons.leaderboard, color: AppColors.accent),
         title: Text(t.name),
         subtitle: Text(text),
       )));
