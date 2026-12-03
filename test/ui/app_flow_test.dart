@@ -34,6 +34,7 @@ Future<(AppServices, LocalRepository)> startApp(WidgetTester tester, {Size size 
 
 Future<void> login(WidgetTester tester, String name) async {
   await tester.enterText(find.byKey(const Key('demoName')), name);
+  await tester.ensureVisible(find.byKey(const Key('demoStart')));
   await tester.tap(find.byKey(const Key('demoStart')));
   await settle(tester);
 }
@@ -41,7 +42,10 @@ Future<void> login(WidgetTester tester, String name) async {
 Future<void> newMatch(WidgetTester tester, {String opponent = 'Bob'}) async {
   await tester.tap(find.byKey(const Key('quickNewMatch')));
   await settle(tester);
-  await tester.enterText(find.byKey(const Key('playerName1')), opponent);
+  final field = find.byKey(const Key('playerName1'));
+  // Auf sehr niedrigen Bildschirmen baut die Liste das Feld erst beim Scrollen auf.
+  if (field.evaluate().isEmpty) await tester.scrollUntilVisible(field, 150, scrollable: find.byType(Scrollable).first);
+  await tester.enterText(field, opponent);
   await tester.ensureVisible(find.byKey(const Key('startMatch')));
   await tester.tap(find.byKey(const Key('startMatch')));
   await settle(tester);

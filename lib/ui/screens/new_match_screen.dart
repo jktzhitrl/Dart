@@ -55,6 +55,7 @@ class RulesEditor extends StatelessWidget {
         Row(children: [
           Expanded(
             child: DropdownButtonFormField<InMode>(
+             isExpanded: true,
               value: rules.inMode,
               decoration: const InputDecoration(labelText: 'Einwurf'),
               items: const [
@@ -68,6 +69,7 @@ class RulesEditor extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: DropdownButtonFormField<OutMode>(
+             isExpanded: true,
               key: const Key('outMode'),
               value: rules.outMode,
               decoration: const InputDecoration(labelText: 'Auswurf'),
@@ -85,6 +87,7 @@ class RulesEditor extends StatelessWidget {
           Row(children: [
             Expanded(
               child: DropdownButtonFormField<int>(
+               isExpanded: true,
                 value: rules.format.usesSets ? rules.format.setsToWin * 2 - 1 : 0,
                 decoration: const InputDecoration(labelText: 'Sätze (Best of)'),
                 items: [
@@ -101,6 +104,7 @@ class RulesEditor extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: DropdownButtonFormField<int>(
+               isExpanded: true,
                 key: const Key('bestOf'),
                 value: _bestOfOptions.contains(bestOf) ? bestOf : null,
                 decoration: InputDecoration(

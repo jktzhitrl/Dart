@@ -6,6 +6,7 @@ import '../../core/games/cricket.dart';
 import '../../core/models/dart_throw.dart';
 import '../../core/models/rules.dart';
 import '../../data/models.dart';
+import '../app_settings.dart';
 import '../theme.dart';
 
 String initials(String name) {
@@ -15,6 +16,17 @@ String initials(String name) {
   return (parts.first.characters.first + parts.last.characters.first).toUpperCase();
 }
 
+/// Stabile Avatar-Farbe je Name (gleicher Spieler = gleiche Farbe auf allen Geräten).
+Color avatarColor(String name) {
+  // FNV-1a-Hash, danach Goldener Winkel: ähnliche Namen bekommen deutlich verschiedene Farbtöne.
+  var h = 0x811c9dc5;
+  for (final c in name.trim().toLowerCase().runes) {
+    h = ((h ^ c) * 0x01000193) & 0xffffffff;
+  }
+  final hue = (h % 997) * 137.508 % 360;
+  return HSLColor.fromAHSL(1, hue, 0.55, AppColors.isDark ? 0.36 : 0.45).toColor();
+}
+
 class PlayerAvatar extends StatelessWidget {
   final String name;
   final double radius;
@@ -22,7 +34,7 @@ class PlayerAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CircleAvatar(
         radius: radius,
-        backgroundColor: AppColors.accentDim,
+        backgroundColor: avatarColor(name),
         child: Text(initials(name),
             style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w700, color: Colors.white)),
       );
@@ -98,80 +110,106 @@ class ScoreboardView extends StatelessWidget {
   final Map<String, int?> favoriteDoubles;
   final bool tv;
   final String? boardName;
+
+  /// Erzwingt ein Layout (z. B. kompakt in der Live-Raster-Ansicht).
+  final ScoreLayout? layoutOverride;
   const ScoreboardView({
     super.key,
     required this.match,
     this.favoriteDoubles = const {},
     this.tv = false,
     this.boardName,
+    this.layoutOverride,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (match.x01 != null) return _X01Board(match: match, tv: tv, favs: favoriteDoubles, boardName: boardName);
-    if (match.cricket != null) return _CricketBoard(match: match, tv: tv);
-    if (match.clock != null) return _ClockBoard(match: match, tv: tv);
-    return const SizedBox.shrink();
+    if (match.x01 == null) {
+      if (match.cricket != null) return _CricketBoard(match: match, tv: tv);
+      if (match.clock != null) return _ClockBoard(match: match, tv: tv);
+      return const SizedBox.shrink();
+    }
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
+        final layout = layoutOverride ?? AppSettings.instance.layout;
+        return _X01Board(
+          match: match,
+          tv: tv || layout == ScoreLayout.wide,
+          compact: layout == ScoreLayout.compact && !tv,
+          favs: favoriteDoubles,
+          boardName: boardName,
+        );
+      },
+    );
   }
 }
 
 class _X01Board extends StatelessWidget {
   final MatchRecord match;
   final bool tv;
+  final bool compact;
   final Map<String, int?> favs;
   final String? boardName;
-  const _X01Board({required this.match, required this.tv, required this.favs, this.boardName});
+  const _X01Board({
+    required this.match,
+    required this.tv,
+    required this.favs,
+    this.compact = false,
+    this.boardName,
+  });
 
   @override
   Widget build(BuildContext context) {
     final x = match.x01!;
     final s = x.state;
     final preview = s.isFinished ? null : x.previewDraft(match.draft);
-    final cards = <Widget>[
-      for (var i = 0; i < match.players.length; i++)
-        Expanded(
-          child: _PlayerCard(
-            key: Key('player-card-$i'),
-            name: match.players[i].name,
-            remaining: i == s.currentPlayer && preview != null && match.draft.isNotEmpty
-                ? preview.remaining
-                : s.remaining[i],
-            active: !s.isFinished && i == s.currentPlayer,
-            winner: s.winnerIndex == i,
-            legs: s.legsWon[i],
-            sets: s.setsWon[i],
-            showSets: x.rules.format.usesSets,
-            average: x.legAverage(i),
-            matchAverage: _matchAverage(match, i),
-            dartsInLeg: x.visits
-                .where((v) => v.legNo == s.legNo && v.playerIndex == i)
-                .fold<int>(0, (a, v) => a + v.dartsThrown),
-            lastVisit: x.visits.where((v) => v.playerIndex == i).lastOrNull,
-            draft: i == s.currentPlayer && !s.isFinished ? match.draft : const [],
-            startedLeg: s.legStarter == i,
-            tv: tv,
-            favoriteDouble: favs[match.players[i].id],
-            outMode: x.rules.outMode,
-            dartsLeft: i == s.currentPlayer && preview != null ? preview.dartsLeft.clamp(1, 3) : 3,
-          ),
-        ),
-    ];
+    final latest = x.visits.lastOrNull;
+
+    _PlayerData dataFor(int i) => _PlayerData(
+          name: match.players[i].name,
+          remaining: i == s.currentPlayer && preview != null && match.draft.isNotEmpty
+              ? preview.remaining
+              : s.remaining[i],
+          active: !s.isFinished && i == s.currentPlayer,
+          winner: s.winnerIndex == i,
+          legs: s.legsWon[i],
+          sets: s.setsWon[i],
+          showSets: x.rules.format.usesSets,
+          average: x.legAverage(i),
+          matchAverage: _matchAverage(match, i),
+          dartsInLeg: x.visits
+              .where((v) => v.legNo == s.legNo && v.playerIndex == i)
+              .fold<int>(0, (a, v) => a + v.dartsThrown),
+          lastVisit: x.visits.where((v) => v.playerIndex == i).lastOrNull,
+          badge: latest != null && latest.playerIndex == i ? latest : null,
+          draft: i == s.currentPlayer && !s.isFinished ? match.draft : const [],
+          startedLeg: s.legStarter == i,
+          favoriteDouble: favs[match.players[i].id],
+          outMode: x.rules.outMode,
+          dartsLeft: i == s.currentPlayer && preview != null ? preview.dartsLeft.clamp(1, 3) : 3,
+        );
+
+    final players = [for (var i = 0; i < match.players.length; i++) dataFor(i)];
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         _Header(match: match, tv: tv, boardName: boardName),
         const SizedBox(height: 8),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < cards.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                cards[i],
-              ]
-            ],
+        if (compact)
+          _CompactBoard(players: players)
+        else
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < players.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(child: _PlayerCard(key: Key('player-card-$i'), d: players[i], tv: tv)),
+                ]
+              ],
+            ),
           ),
-        ),
       ],
     );
   }
@@ -181,6 +219,208 @@ class _X01Board extends StatelessWidget {
     final darts = visits.fold<int>(0, (a, v) => a + v.dartsThrown);
     if (darts == 0) return null;
     return visits.fold<int>(0, (a, v) => a + v.points) / darts * 3;
+  }
+}
+
+/// Für die Anzeige berechnete Werte eines Spielers.
+class _PlayerData {
+  final String name;
+  final int remaining;
+  final bool active;
+  final bool winner;
+  final int legs;
+  final int sets;
+  final bool showSets;
+  final double? average;
+  final double? matchAverage;
+  final int dartsInLeg;
+  final dynamic lastVisit;
+
+  /// Letzte Aufnahme des gesamten Spiels, falls von diesem Spieler (für Effekte).
+  final dynamic badge;
+  final List<DartThrow> draft;
+  final bool startedLeg;
+  final int? favoriteDouble;
+  final OutMode outMode;
+  final int dartsLeft;
+  const _PlayerData({
+    required this.name,
+    required this.remaining,
+    required this.active,
+    required this.winner,
+    required this.legs,
+    required this.sets,
+    required this.showSets,
+    required this.average,
+    required this.matchAverage,
+    required this.dartsInLeg,
+    required this.lastVisit,
+    required this.badge,
+    required this.draft,
+    required this.startedLeg,
+    required this.favoriteDouble,
+    required this.outMode,
+    required this.dartsLeft,
+  });
+}
+
+/// Zahl, die beim Wechsel weich zum neuen Wert zählt.
+class _CountingNumber extends StatelessWidget {
+  final int value;
+  final TextStyle style;
+  final Key? textKey;
+  const _CountingNumber({required this.value, required this.style, this.textKey});
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: value.toDouble()),
+        duration: AppSettings.instance.duration(550),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => Text('${v.round()}', key: textKey, style: style),
+      );
+}
+
+/// Effekt-Plakette für besondere Aufnahmen (180, Checkout, Bust, 140+).
+class _EventBadge extends StatelessWidget {
+  final dynamic visit;
+  final double scale;
+  const _EventBadge({required this.visit, required this.scale});
+
+  @override
+  Widget build(BuildContext context) {
+    final String? text;
+    final Color color;
+    if (visit.checkout == true) {
+      text = 'CHECKOUT ${visit.points}';
+      color = AppColors.warning;
+    } else if (visit.bust == true) {
+      text = 'BUST';
+      color = AppColors.danger;
+    } else if (visit.points == 180) {
+      text = '180!';
+      color = AppColors.warning;
+    } else if (visit.points >= 140) {
+      text = '${visit.points}';
+      color = AppColors.accent;
+    } else {
+      return const SizedBox.shrink();
+    }
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(visit.id),
+      tween: Tween<double>(begin: 0.4, end: 1),
+      duration: AppSettings.instance.duration(450),
+      curve: Curves.elasticOut,
+      builder: (context, v, child) => Transform.scale(scale: v, child: child),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 3 * scale),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color, width: 1.5),
+        ),
+        child: Text(text,
+            style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 13 * scale)),
+      ),
+    );
+  }
+}
+
+/// Kompaktes Layout: eine Zeile je Spieler.
+class _CompactBoard extends StatelessWidget {
+  final List<_PlayerData> players;
+  const _CompactBoard({required this.players});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      for (var i = 0; i < players.length; i++)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _CompactRow(key: Key('player-card-$i'), d: players[i]),
+        ),
+    ]);
+  }
+}
+
+class _CompactRow extends StatelessWidget {
+  final _PlayerData d;
+  const _CompactRow({super.key, required this.d});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = this.d;
+    return AnimatedContainer(
+      duration: AppSettings.instance.duration(250),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: d.active ? AppColors.surfaceHigh : AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+            color: d.winner ? AppColors.warning : (d.active ? AppColors.accent : AppColors.border),
+            width: d.active || d.winner ? 2 : 1),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          PlayerAvatar(d.name, radius: 16),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(
+                  child: Text(d.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                ),
+                if (d.startedLeg)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Icon(Icons.adjust, size: 14, color: AppColors.textDim),
+                  ),
+                if (d.winner)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Icon(Icons.emoji_events, size: 18, color: AppColors.warning),
+                  ),
+                if (d.badge != null)
+                  Padding(padding: const EdgeInsets.only(left: 8), child: _EventBadge(visit: d.badge, scale: 0.85)),
+              ]),
+              const SizedBox(height: 2),
+              Wrap(spacing: 12, children: [
+                _Mini('Legs', d.showSets ? '${d.legs} · Sätze ${d.sets}' : '${d.legs}', 0.9),
+                _Mini('Ø', d.average == null ? '–' : d.average!.toStringAsFixed(1), 0.9),
+                _Mini('Darts', '${d.dartsInLeg}', 0.9),
+                _Mini('Letzte',
+                    d.lastVisit == null ? '–' : (d.lastVisit.bust ? 'Bust' : '${d.lastVisit.points}'), 0.9),
+              ]),
+            ]),
+          ),
+          _CountingNumber(
+            value: d.remaining,
+            textKey: const Key('remaining'),
+            style: bigNumber.copyWith(fontSize: 46, color: d.active ? AppColors.accent : AppColors.text),
+          ),
+        ]),
+        if (d.active) ...[
+          const SizedBox(height: 6),
+          Wrap(spacing: 4, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text('Aufnahme:', style: TextStyle(color: AppColors.textDim, fontSize: 12)),
+            for (final t in d.draft)
+              Chip(
+                label: Text(t.label, style: const TextStyle(fontSize: 12)),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+              ),
+            if (d.draft.isEmpty) const Text('–', style: TextStyle(fontSize: 12)),
+          ]),
+          const SizedBox(height: 4),
+          CheckoutPanel(
+              remaining: d.remaining,
+              outMode: d.outMode,
+              dartsLeft: d.dartsLeft,
+              favoriteDouble: d.favoriteDouble),
+        ],
+      ]),
+    );
   }
 }
 
@@ -206,113 +446,98 @@ class _Header extends StatelessWidget {
 }
 
 class _PlayerCard extends StatelessWidget {
-  final String name;
-  final int remaining;
-  final bool active;
-  final bool winner;
-  final int legs;
-  final int sets;
-  final bool showSets;
-  final double? average;
-  final double? matchAverage;
-  final int dartsInLeg;
-  final dynamic lastVisit;
-  final List<DartThrow> draft;
-  final bool startedLeg;
+  final _PlayerData d;
   final bool tv;
-  final int? favoriteDouble;
-  final OutMode outMode;
-  final int dartsLeft;
-
-  const _PlayerCard({
-    super.key,
-    required this.name,
-    required this.remaining,
-    required this.active,
-    required this.winner,
-    required this.legs,
-    required this.sets,
-    required this.showSets,
-    required this.average,
-    required this.matchAverage,
-    required this.dartsInLeg,
-    required this.lastVisit,
-    required this.draft,
-    required this.startedLeg,
-    required this.tv,
-    required this.favoriteDouble,
-    required this.outMode,
-    required this.dartsLeft,
-  });
+  const _PlayerCard({super.key, required this.d, required this.tv});
 
   @override
   Widget build(BuildContext context) {
+    final d = this.d;
     final scale = tv ? 1.7 : 1.0;
+    final glow = d.winner ? AppColors.warning : AppColors.accent;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration: AppSettings.instance.duration(300),
+      curve: Curves.easeOut,
       padding: EdgeInsets.all(12 * scale),
       decoration: BoxDecoration(
-        color: active ? AppColors.surfaceHigh : AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: d.active || d.winner
+              ? [AppColors.surfaceHigh, Color.lerp(AppColors.surfaceHigh, glow, 0.14)!]
+              : [AppColors.surface, AppColors.surface],
+        ),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-            color: winner ? AppColors.warning : (active ? AppColors.accent : const Color(0xFF22302A)),
-            width: active || winner ? 2.5 : 1),
+            color: d.winner ? AppColors.warning : (d.active ? AppColors.accent : AppColors.border),
+            width: d.active || d.winner ? 2.5 : 1),
+        boxShadow: [
+          if (d.active || d.winner)
+            BoxShadow(color: glow.withValues(alpha: 0.28), blurRadius: 26, spreadRadius: 1),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            PlayerAvatar(name, radius: 18 * scale),
+            PlayerAvatar(d.name, radius: 18 * scale),
             SizedBox(width: 8 * scale),
             Expanded(
-              child: Text(name,
+              child: Text(d.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 18 * scale, fontWeight: FontWeight.w700)),
             ),
-            if (startedLeg) Icon(Icons.adjust, size: 16 * scale, color: AppColors.textDim),
-            if (winner) Icon(Icons.emoji_events, color: AppColors.warning, size: 22 * scale),
+            if (d.startedLeg) Icon(Icons.adjust, size: 16 * scale, color: AppColors.textDim),
+            if (d.winner) Icon(Icons.emoji_events, color: AppColors.warning, size: 22 * scale),
           ]),
           SizedBox(height: 4 * scale),
           Center(
             child: FittedBox(
-              child: Text('$remaining',
-                  key: const Key('remaining'),
-                  style: bigNumber.copyWith(
-                      fontSize: 84 * scale,
-                      color: active ? AppColors.accent : Colors.white)),
+              child: _CountingNumber(
+                value: d.remaining,
+                textKey: const Key('remaining'),
+                style: bigNumber.copyWith(
+                    fontSize: 84 * scale, color: d.active ? AppColors.accent : AppColors.text),
+              ),
             ),
           ),
+          if (d.badge != null)
+            Center(child: Padding(
+              padding: EdgeInsets.only(top: 4 * scale),
+              child: _EventBadge(visit: d.badge, scale: scale),
+            )),
+          SizedBox(height: 4 * scale),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            _Stat('Legs', '$legs', scale),
-            if (showSets) ...[SizedBox(width: 16 * scale), _Stat('Sätze', '$sets', scale)],
+            _Stat('Legs', '${d.legs}', scale),
+            if (d.showSets) ...[SizedBox(width: 16 * scale), _Stat('Sätze', '${d.sets}', scale)],
           ]),
           SizedBox(height: 6 * scale),
           Wrap(spacing: 14 * scale, runSpacing: 2, children: [
-            _Mini('Ø Leg', average == null ? '–' : average!.toStringAsFixed(1), scale),
-            _Mini('Ø Match', matchAverage == null ? '–' : matchAverage!.toStringAsFixed(1), scale),
-            _Mini('Darts', '$dartsInLeg', scale),
+            _Mini('Ø Leg', d.average == null ? '–' : d.average!.toStringAsFixed(1), scale),
+            _Mini('Ø Match', d.matchAverage == null ? '–' : d.matchAverage!.toStringAsFixed(1), scale),
+            _Mini('Darts', '${d.dartsInLeg}', scale),
             _Mini('Letzte',
-                lastVisit == null ? '–' : (lastVisit.bust ? 'Bust' : '${lastVisit.points}'), scale),
+                d.lastVisit == null ? '–' : (d.lastVisit.bust ? 'Bust' : '${d.lastVisit.points}'), scale),
           ]),
-          if (active) ...[
+          if (d.active) ...[
             SizedBox(height: 6 * scale),
             Wrap(spacing: 4, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text('Aufnahme:', style: TextStyle(color: AppColors.textDim, fontSize: 13 * scale)),
-              for (final d in draft)
+              for (final t in d.draft)
                 Chip(
-                  label: Text(d.label, style: TextStyle(fontSize: 13 * scale)),
+                  label: Text(t.label, style: TextStyle(fontSize: 13 * scale)),
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                 ),
-              if (draft.isEmpty) Text('–', style: TextStyle(fontSize: 13 * scale)),
+              if (d.draft.isEmpty) Text('–', style: TextStyle(fontSize: 13 * scale)),
             ]),
             SizedBox(height: 6 * scale),
             CheckoutPanel(
-                remaining: remaining,
-                outMode: outMode,
-                dartsLeft: dartsLeft,
-                favoriteDouble: favoriteDouble,
+                remaining: d.remaining,
+                outMode: d.outMode,
+                dartsLeft: d.dartsLeft,
+                favoriteDouble: d.favoriteDouble,
                 large: tv),
           ],
         ],
@@ -448,4 +673,28 @@ class _ClockBoard extends StatelessWidget {
         ),
     ]);
   }
+}
+
+
+/// Kleines Menü zum schnellen Wechseln des Scoreboard-Layouts.
+class LayoutMenuButton extends StatelessWidget {
+  const LayoutMenuButton({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: AppSettings.instance,
+        builder: (context, _) => PopupMenuButton<ScoreLayout>(
+          key: const Key('layoutMenu'),
+          tooltip: 'Layout',
+          icon: Icon(AppSettings.instance.layout.icon),
+          initialValue: AppSettings.instance.layout,
+          onSelected: AppSettings.instance.setLayout,
+          itemBuilder: (_) => [
+            for (final l in ScoreLayout.values)
+              PopupMenuItem(
+                value: l,
+                child: Row(children: [Icon(l.icon, size: 20), const SizedBox(width: 12), Text(l.label)]),
+              ),
+          ],
+        ),
+      );
 }

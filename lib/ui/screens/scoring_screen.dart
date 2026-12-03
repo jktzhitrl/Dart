@@ -1,15 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/auth/permissions.dart';
 import '../../core/models/dart_throw.dart';
+import '../../core/x01/x01_match.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../data/services.dart';
+import '../app_settings.dart';
 import '../theme.dart';
 import '../widgets/dartboard.dart';
 import '../widgets/scoreboard.dart';
 import '../widgets/total_keypad.dart';
+import '../widgets/visit_bar.dart';
 import 'live_screen.dart';
 
 enum _InputKind { board, buttons, total }
@@ -250,14 +255,12 @@ class _ScoringScreenState extends State<ScoringScreen> {
             !x.starterOverrides.containsKey(x.state.legNo);
         final active = canScore && m.status != MatchStatus.paused && !m.isFinished && !_busy;
 
-        final board = ScoreboardView(match: m, favoriteDoubles: _favs);
-        final input = _buildInput(m, active, canScore);
-
         return Scaffold(
           appBar: AppBar(
             title: Text([if (widget.boardTablet != null) widget.boardTablet!,
               m.players.map((p) => p.name).join(' – ')].join(' · ')),
             actions: [
+              const LayoutMenuButton(),
               if (widget.boardTablet == null) IconButton(
                 tooltip: 'TV-Modus',
                 icon: const Icon(Icons.tv),
@@ -273,29 +276,69 @@ class _ScoringScreenState extends State<ScoringScreen> {
             ],
           ),
           body: SafeArea(
-            child: LayoutBuilder(builder: (context, c) {
-              final wide = c.maxWidth >= 900;
-              final banner = _banner(m, canScore, canConfirm, needsStarter);
-              final content = wide
-                  ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Expanded(
-                          flex: 5,
-                          child: SingleChildScrollView(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(children: [banner, board]))),
-                      Expanded(
-                          flex: 4,
-                          child: SingleChildScrollView(
-                              padding: const EdgeInsets.all(16), child: input)),
-                    ])
-                  : ListView(padding: const EdgeInsets.all(12), children: [
-                      banner,
-                      board,
-                      const SizedBox(height: 12),
-                      input,
-                    ]);
-              return content;
-            }),
+            child: ListenableBuilder(
+              listenable: AppSettings.instance,
+              builder: (context, _) => LayoutBuilder(builder: (context, c) {
+                final landscape = c.maxWidth > c.maxHeight;
+                final wide = c.maxWidth >= 900 || (landscape && c.maxWidth >= 640);
+                // Zu wenig Höhe: Rückfall auf scrollbare Ansicht statt gequetschter Tasten.
+                final tight = c.maxHeight < (wide ? 420 : 600);
+                final banner = _banner(m, canScore, canConfirm, needsStarter);
+                // Schmale Bildschirme: kompaktes Scoreboard, damit Scoreboard und Eingabe
+                // zusammen auf einen Bildschirm passen (außer der Nutzer wählt bewusst ein anderes Layout).
+                final scoreboard = ScoreboardView(
+                  match: m,
+                  favoriteDoubles: _favs,
+                  layoutOverride: wide || AppSettings.instance.layout != ScoreLayout.classic
+                      ? null
+                      : ScoreLayout.compact,
+                );
+                if (tight) {
+                  final scrollInput = _buildInput(m, active, canScore, fill: false);
+                  return wide
+                      ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Expanded(
+                              flex: 5,
+                              child: SingleChildScrollView(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(children: [banner, scoreboard]))),
+                          Expanded(
+                              flex: 4,
+                              child: SingleChildScrollView(
+                                  padding: const EdgeInsets.all(16), child: scrollInput)),
+                        ])
+                      : ListView(padding: const EdgeInsets.all(12), children: [
+                          banner,
+                          scoreboard,
+                          const SizedBox(height: 12),
+                          scrollInput,
+                        ]);
+                }
+                final input = _buildInput(m, active, canScore, fill: true);
+                if (wide) {
+                  return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Expanded(
+                        flex: 5,
+                        child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(children: [banner, scoreboard]))),
+                    Expanded(flex: 4, child: Padding(padding: const EdgeInsets.all(16), child: input)),
+                  ]);
+                }
+                return Column(children: [
+                  // Feste Höhe: Die Eingabe darf sich nicht verschieben, wenn im Scoreboard
+                  // Aufnahme-Chips oder Checkout-Vorschläge erscheinen oder verschwinden.
+                  SizedBox(
+                    height: c.maxHeight * 0.34,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      child: Column(children: [banner, scoreboard]),
+                    ),
+                  ),
+                  Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 12), child: input)),
+                ]);
+              }),
+            ),
           ),
         );
       },
@@ -361,7 +404,7 @@ class _ScoringScreenState extends State<ScoringScreen> {
         ),
       );
 
-  Widget _buildInput(MatchRecord m, bool active, bool canScore) {
+  Widget _buildInput(MatchRecord m, bool active, bool canScore, {required bool fill}) {
     final x = m.x01;
     final isX01 = x != null;
     final kinds = isX01
@@ -375,70 +418,138 @@ class _ScoringScreenState extends State<ScoringScreen> {
             (m.cricket?.darts.isNotEmpty ?? false) ||
             (m.clock?.darts.isNotEmpty ?? false)) &&
         m.status != MatchStatus.confirmed;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SegmentedButton<_InputKind>(
-        key: const Key('inputKind'),
-        segments: [
-          const ButtonSegment(value: _InputKind.board, icon: Icon(Icons.track_changes), label: Text('Scheibe')),
-          const ButtonSegment(value: _InputKind.buttons, icon: Icon(Icons.dialpad), label: Text('Darts')),
-          if (isX01)
-            const ButtonSegment(value: _InputKind.total, icon: Icon(Icons.pin), label: Text('Summe')),
+    final preview = x == null || x.isFinished ? null : x.previewDraft(m.draft);
+    final showVisitBar = isX01 && kind != _InputKind.total && preview != null;
+
+    Widget panel;
+    switch (kind) {
+      case _InputKind.board:
+        panel = LayoutBuilder(builder: (context, c) {
+          final side = c.hasBoundedHeight ? math.min(c.maxWidth, c.maxHeight) : math.min(c.maxWidth, 560.0);
+          return Center(
+            child: SizedBox(
+              width: side,
+              height: side,
+              child: DartboardInput(
+                enabled: active,
+                markers: isX01 ? m.draft : const [],
+                onDart: (d) => _addDart(m, d),
+              ),
+            ),
+          );
+        });
+      case _InputKind.buttons:
+        panel = DartButtons(enabled: active, onDart: (d) => _addDart(m, d));
+      case _InputKind.total:
+        panel = x == null
+            ? const SizedBox.shrink()
+            : Column(mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min, children: [
+                // Rest des aktiven Spielers; bei laufender Einzeldart-Aufnahme gesperrt.
+                fill
+                    ? Expanded(child: _keypad(m, x, active))
+                    : _keypad(m, x, active),
+                if (m.draft.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                        'Es läuft eine Einzeldart-Aufnahme – bitte mit „Darts“/„Scheibe“ abschließen oder rückgängig machen.',
+                        style: TextStyle(color: AppColors.warning)),
+                  ),
+              ]);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        SegmentedButton<_InputKind>(
+          key: const Key('inputKind'),
+          segments: [
+            const ButtonSegment(value: _InputKind.board, icon: Icon(Icons.track_changes), label: Text('Scheibe')),
+            const ButtonSegment(value: _InputKind.buttons, icon: Icon(Icons.dialpad), label: Text('Darts')),
+            if (isX01)
+              const ButtonSegment(value: _InputKind.total, icon: Icon(Icons.pin), label: Text('Summe')),
+          ],
+          selected: {kind},
+          onSelectionChanged: (s) => setState(() => _kind = s.first),
+        ),
+        const SizedBox(height: 8),
+        if (showVisitBar) ...[
+          VisitBar(
+            darts: m.draft,
+            remaining: preview.remaining,
+            bust: preview.evaluation?.isBust ?? false,
+            checkout: preview.evaluation?.isCheckout ?? false,
+          ),
+          const SizedBox(height: 8),
         ],
-        selected: {kind},
-        onSelectionChanged: (s) => setState(() => _kind = s.first),
-      ),
-      const SizedBox(height: 12),
-      if (kind == _InputKind.board)
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Column(children: [
-              DartboardInput(enabled: active, onDart: (d) => _addDart(m, d)),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                  key: const Key('missButton'),
-                  onPressed: active ? () => _addDart(m, DartThrow.miss) : null,
-                  child: const Text('Miss (0)')),
+        if (fill) Expanded(child: panel) else panel,
+        if (kind == _InputKind.board) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 44,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(
+                child: OutlinedButton(
+                    key: const Key('missButton'),
+                    style: OutlinedButton.styleFrom(minimumSize: Size.zero),
+                    onPressed: active ? () => _addDart(m, DartThrow.miss) : null,
+                    child: const Text('Miss (0)')),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                    key: const Key('board25'),
+                    style: OutlinedButton.styleFrom(minimumSize: Size.zero),
+                    onPressed: active ? () => _addDart(m, DartThrow.outerBull) : null,
+                    child: const Text('25')),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                    key: const Key('boardBull'),
+                    style: OutlinedButton.styleFrom(minimumSize: Size.zero),
+                    onPressed: active ? () => _addDart(m, DartThrow.bullseye) : null,
+                    child: const Text('Bull (50)')),
+              ),
             ]),
           ),
-        ),
-      if (kind == _InputKind.buttons) DartButtons(enabled: active, onDart: (d) => _addDart(m, d)),
-      if (kind == _InputKind.total && x != null)
-        TotalKeypad(
-          // Rest des aktiven Spielers; bei laufender Einzeldart-Aufnahme gesperrt.
-          remaining: x.state.remaining[x.state.currentPlayer],
-          outMode: x.rules.outMode,
-          enabled: active && m.draft.isEmpty,
-          onSubmit: (e) => _submitTotal(m, e),
-        ),
-      if (kind == _InputKind.total && m.draft.isNotEmpty)
-        const Padding(
-          padding: EdgeInsets.only(top: 8),
-          child: Text('Es läuft eine Einzeldart-Aufnahme – bitte mit „Darts“/„Scheibe“ abschließen oder rückgängig machen.',
-              style: TextStyle(color: AppColors.warning)),
-        ),
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            key: const Key('undo'),
-            icon: const Icon(Icons.undo),
-            label: const Text('Rückgängig'),
-            onPressed: undoEnabled ? () => _undo(m) : null,
-          ),
-        ),
-        if (isX01) ...[
-          const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton.icon(
-              key: const Key('editLast'),
-              icon: const Icon(Icons.edit),
-              label: const Text('Letzte bearbeiten'),
-              onPressed: undoEnabled && m.draft.isEmpty && x.visits.isNotEmpty ? () => _editLast(m) : null,
-            ),
-          ),
         ],
-      ]),
-    ]);
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 44,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const Key('undo'),
+                style: OutlinedButton.styleFrom(minimumSize: Size.zero),
+                icon: const Icon(Icons.undo),
+                label: const Text('Rückgängig'),
+                onPressed: undoEnabled ? () => _undo(m) : null,
+              ),
+            ),
+            if (isX01) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('editLast'),
+                  style: OutlinedButton.styleFrom(minimumSize: Size.zero),
+                  icon: const Icon(Icons.edit),
+                  label: const Text('Letzte bearbeiten'),
+                  onPressed: undoEnabled && m.draft.isEmpty && x.visits.isNotEmpty ? () => _editLast(m) : null,
+                ),
+              ),
+            ],
+          ]),
+        ),
+      ],
+    );
   }
+
+  Widget _keypad(MatchRecord m, X01Match x, bool active) => TotalKeypad(
+        remaining: x.state.remaining[x.state.currentPlayer],
+        outMode: x.rules.outMode,
+        enabled: active && m.draft.isEmpty,
+        onSubmit: (e) => _submitTotal(m, e),
+      );
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/x01/finish.dart';
 import '../../core/models/rules.dart';
+import '../theme.dart';
 
 /// Ergebnis der Schnelleingabe.
 class TotalEntry {
@@ -103,89 +104,110 @@ class _TotalKeypadState extends State<TotalKeypad> {
     final inRange = widget.remaining <= maxCheckout(widget.outMode) &&
         canFinishWithin(widget.remaining, 3, widget.outMode);
     final enabled = widget.enabled && !_busy;
-    Widget key(String label, VoidCallback? onTap, {Key? k}) => Padding(
-          padding: const EdgeInsets.all(3),
-          child: FilledButton.tonal(
-            key: k,
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
-            onPressed: enabled ? onTap : null,
-            child: Text(label, style: const TextStyle(fontSize: 22)),
-          ),
-        );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
+    return LayoutBuilder(builder: (context, c) {
+      // Mit begrenzter Höhe füllt die Tastatur den Platz (alles auf einem Bildschirm),
+      // sonst hat sie eine feste Größe (scrollbare Ansicht).
+      final fill = c.hasBoundedHeight;
+      Widget row(Widget child, {double height = 56}) =>
+          fill ? Expanded(child: child) : SizedBox(height: height, child: child);
+
+      Widget key(String label, VoidCallback? onTap, {Key? k}) => Padding(
+            padding: const EdgeInsets.all(3),
+            child: FilledButton.tonal(
+              key: k,
+              style: FilledButton.styleFrom(minimumSize: Size.zero, padding: EdgeInsets.zero),
+              onPressed: enabled ? onTap : null,
+              child: FittedBox(child: Text(label, style: const TextStyle(fontSize: 24))),
+            ),
+          );
+
+      Widget keyRow(List<Widget> cells) => row(
+            Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final cell in cells) Expanded(child: cell),
+            ]),
+          );
+
+      final children = <Widget>[
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          height: 60,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(14)),
           child: Text(_text.isEmpty ? '0' : _text,
               key: const Key('totalDisplay'),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800)),
+              style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800)),
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 6,
-          runSpacing: 6,
-          children: [
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 40,
+          child: Row(children: [
             for (final q in [180, 140, 100, 85, 60, 45, 41, 26, 0])
-              ActionChip(
-                key: Key('quick-$q'),
-                label: Text('$q'),
-                onPressed: enabled ? () => setState(() => _text = '$q') : null,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: FilledButton.tonal(
+                    key: Key('quick-$q'),
+                    style: FilledButton.styleFrom(
+                        minimumSize: Size.zero,
+                        padding: EdgeInsets.zero,
+                        backgroundColor: AppColors.surfaceHigh),
+                    onPressed: enabled ? () => setState(() => _text = '$q') : null,
+                    child: FittedBox(child: Text('$q', style: const TextStyle(fontSize: 14))),
+                  ),
+                ),
               ),
-          ],
+          ]),
         ),
-        const SizedBox(height: 8),
-        for (final row in [
+        const SizedBox(height: 4),
+        for (final r in [
           ['7', '8', '9'],
           ['4', '5', '6'],
           ['1', '2', '3'],
         ])
-          Row(children: [
-            for (final d in row) Expanded(child: key(d, () => _digit(d), k: Key('key-$d'))),
-          ]),
-        Row(children: [
-          Expanded(
-              child: Padding(
+          keyRow([for (final d in r) key(d, () => _digit(d), k: Key('key-$d'))]),
+        keyRow([
+          Padding(
             padding: const EdgeInsets.all(3),
             child: FilledButton.tonal(
               key: const Key('key-back'),
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
+              style: FilledButton.styleFrom(minimumSize: Size.zero, padding: EdgeInsets.zero),
               onPressed: enabled
                   ? () => setState(() => _text = _text.isEmpty ? '' : _text.substring(0, _text.length - 1))
                   : null,
               child: const Icon(Icons.backspace_outlined),
             ),
-          )),
-          Expanded(child: key('0', () => _digit('0'), k: const Key('key-0'))),
-          Expanded(
-              child: Padding(
+          ),
+          key('0', () => _digit('0'), k: const Key('key-0')),
+          Padding(
             padding: const EdgeInsets.all(3),
             child: FilledButton(
               key: const Key('key-ok'),
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
+              style: FilledButton.styleFrom(minimumSize: Size.zero, padding: EdgeInsets.zero),
               onPressed: enabled ? () => _submit(_value) : null,
-              child: const Icon(Icons.check, size: 28),
+              child: const Icon(Icons.check, size: 30),
             ),
-          )),
+          ),
         ]),
         const SizedBox(height: 4),
-        Row(children: [
-          Expanded(
+        SizedBox(
+          height: 44,
+          child: Row(children: [
+            Expanded(
               child: OutlinedButton(
-            key: const Key('key-bust'),
-            onPressed: enabled ? () => _submit(_value, bust: true) : null,
-            child: const Text('Bust'),
-          )),
-        ]),
+                key: const Key('key-bust'),
+                style: OutlinedButton.styleFrom(minimumSize: Size.zero),
+                onPressed: enabled ? () => _submit(_value, bust: true) : null,
+                child: const Text('Bust'),
+              ),
+            ),
+          ]),
+        ),
         if (inRange) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -197,6 +219,7 @@ class _TotalKeypadState extends State<TotalKeypad> {
                   key: Key('attempts-$n'),
                   label: Text('$n'),
                   selected: _checkoutAttempts == n,
+                  visualDensity: VisualDensity.compact,
                   onSelected: enabled
                       ? (s) => setState(() => _checkoutAttempts = s ? n : null)
                       : null,
@@ -204,7 +227,8 @@ class _TotalKeypadState extends State<TotalKeypad> {
             ],
           ),
         ],
-      ],
-    );
+      ];
+      return Column(mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min, children: children);
+    });
   }
 }

@@ -15,6 +15,7 @@ import 'ui/screens/login_screen.dart';
 import 'ui/screens/live_screen.dart';
 import 'ui/screens/tournament_screens.dart';
 import 'ui/widgets/board_call.dart';
+import 'ui/app_settings.dart';
 import 'ui/theme.dart';
 
 class DartsApp extends StatefulWidget {
@@ -25,13 +26,59 @@ class DartsApp extends StatefulWidget {
   State<DartsApp> createState() => _DartsAppState();
 }
 
-class _DartsAppState extends State<DartsApp> {
+class _DartsAppState extends State<DartsApp> with WidgetsBindingObserver {
   final _navigator = GlobalKey<NavigatorState>();
+  final _settings = AppSettings.instance;
+  String _appliedLook = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _settings.addListener(_onSettings);
+    _settings.load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _settings.removeListener(_onSettings);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => _onSettings();
+
+  void _onSettings() {
+    if (mounted) setState(() {});
+  }
+
+  /// Baut alle Widgets neu (Zustand bleibt erhalten): Die Farben stehen in
+  /// [AppColors] und werden auch von const-Teilbäumen gelesen, die sonst nicht
+  /// auf Themewechsel reagieren würden.
+  void _rebuildAll() {
+    void visit(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(visit);
+    }
+    (context as Element).visitChildren(visit);
+  }
   static const _signedOut = AppUser(uid: '', displayName: '', role: Role.spectator);
 
   @override
   Widget build(BuildContext context) {
     final services = widget.services;
+    final brightness = resolveBrightness(
+        _settings.themeMode, WidgetsBinding.instance.platformDispatcher.platformBrightness);
+    AppColors.apply(_settings.palette, brightness);
+    final look = '${_settings.palette.name}/${brightness.name}';
+    if (_appliedLook != look) {
+      final first = _appliedLook.isEmpty;
+      _appliedLook = look;
+      if (!first) WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _rebuildAll();
+      });
+    }
     return MultiProvider(
       providers: [
         Provider<AppServices>.value(value: services),
