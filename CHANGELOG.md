@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+* **Neues Eingabe-Interface beim Spiel:** Scoreboard und Eingabe passen auf Handy, Tablet und Desktop ohne
+  Scrollen auf einen Bildschirm (Handy hochkant: kompaktes Scoreboard oben mit fester Höhe, Eingabe darunter;
+  Tablet quer: Scoreboard links, Eingabe rechts). Aufnahme-Leiste mit den drei Darts, Summe und Rest,
+  nummerierte Treffer-Marker auf der Dartscheibe, feste Tasten für Miss, 25 und Bull, Zifferntasten und
+  Dart-Tasten füllen den Platz. Sehr niedrige Bildschirme (Handy quer) fallen auf eine scrollbare Ansicht zurück.
+* Korrektur: Auswahlfelder in „Neues Spiel“, Anmeldung und Turnier-Dialogen liefen auf schmalen Handys über.
+
 * **Darstellung** (Einstellungen → Darstellung, pro Gerät gespeichert): vier Farbthemen (Grün, Blau, Rot, Gold),
   Hell/Dunkel/System, drei Scoreboard-Layouts (Klassisch, Kompakt, Breitbild; Schnellwechsel im Menü der
   Spielansicht), Live-Spiele als Raster mit mehreren Boards nebeneinander, Animationen abschaltbar.

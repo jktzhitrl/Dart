@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/models/dart_throw.dart';
+import '../theme.dart';
 
 /// Geometrie der Dartscheibe (Turnierscheibe, Maße in Bruchteilen des
 /// Außenradius der Doppel). Rein rechnerisch, daher unabhängig vom UI testbar.
@@ -40,13 +41,35 @@ class DartboardGeometry {
 
   /// Anteil der Widgetgröße, den die Scheibe einnimmt (Rand für Ziffern).
   static const double boardScale = 0.86;
+
+  /// Position des Treffers [d] in einem Feld der Größe [size] (Mitte des Segments),
+  /// für Marker auf der Scheibe. `null` bei Miss. Umkehrung von [hit].
+  static Offset? centerOf(DartThrow d, Size size) {
+    if (d.isMiss) return null;
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2 * boardScale;
+    if (d.isBull) {
+      return d.isDouble ? center : center + Offset(radius * (bullseye + outerBull) / 2, 0);
+    }
+    final index = order.indexOf(d.number);
+    final angle = index * 18 * math.pi / 180;
+    final f = d.isTriple
+        ? (tripleInner + tripleOuter) / 2
+        : d.isDouble
+            ? (doubleInner + doubleOuter) / 2
+            : (tripleOuter + doubleInner) / 2;
+    return center + Offset(math.sin(angle), -math.cos(angle)) * radius * f;
+  }
 }
 
 /// Interaktive Dartscheibe: Tippen auf ein Feld liefert den passenden [DartThrow].
 class DartboardInput extends StatelessWidget {
   final void Function(DartThrow dart) onDart;
   final bool enabled;
-  const DartboardInput({super.key, required this.onDart, this.enabled = true});
+
+  /// Darts der laufenden Aufnahme: werden als nummerierte Marker auf der Scheibe gezeigt.
+  final List<DartThrow> markers;
+  const DartboardInput({super.key, required this.onDart, this.enabled = true, this.markers = const []});
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +86,7 @@ class DartboardInput extends StatelessWidget {
                   if (hit != null) onDart(hit);
                 }
               : null,
-          child: CustomPaint(painter: _BoardPainter(enabled), size: size),
+          child: CustomPaint(painter: _BoardPainter(enabled, markers), size: size),
         );
       }),
     );
@@ -72,7 +95,8 @@ class DartboardInput extends StatelessWidget {
 
 class _BoardPainter extends CustomPainter {
   final bool enabled;
-  _BoardPainter(this.enabled);
+  final List<DartThrow> markers;
+  _BoardPainter(this.enabled, this.markers);
 
   static const _black = Color(0xFF15191A);
   static const _cream = Color(0xFFE9DFC1);
@@ -143,10 +167,49 @@ class _BoardPainter extends CustomPainter {
       )..layout();
       tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
     }
+    _paintMarkers(canvas, size);
+  }
+
+  void _paintMarkers(Canvas canvas, Size size) {
+    final r = math.min(size.width, size.height) / 2 * DartboardGeometry.boardScale;
+    final used = <Offset>[];
+    for (var i = 0; i < markers.length; i++) {
+      var pos = DartboardGeometry.centerOf(markers[i], size);
+      if (pos == null) continue; // Miss: kein Marker
+      // Marker auf dem gleichen Feld leicht versetzen, damit beide sichtbar bleiben.
+      while (used.any((u) => (u - pos!).distance < r * 0.08)) {
+        pos = pos! + Offset(r * 0.07, r * 0.05);
+      }
+      used.add(pos!);
+      canvas.drawCircle(pos, r * 0.065, Paint()..color = Colors.black.withValues(alpha: 0.45));
+      canvas.drawCircle(pos, r * 0.055, Paint()..color = AppColors.accent);
+      canvas.drawCircle(
+          pos,
+          r * 0.055,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = Colors.white);
+      final tp = TextPainter(
+        text: TextSpan(
+            text: '${i + 1}',
+            style: TextStyle(color: Colors.black, fontSize: r * 0.07, fontWeight: FontWeight.w900)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _BoardPainter old) => old.enabled != enabled;
+  bool shouldRepaint(covariant _BoardPainter old) =>
+      old.enabled != enabled || old.markers.length != markers.length || !_same(old.markers);
+
+  bool _same(List<DartThrow> other) {
+    for (var i = 0; i < markers.length; i++) {
+      if (other[i] != markers[i]) return false;
+    }
+    return true;
+  }
 }
 
 /// Eingabe über Schaltflächen: Multiplikator wählen, dann Zahl.
@@ -170,63 +233,67 @@ class _DartButtonsState extends State<DartButtons> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(value: 1, label: Text('Single')),
-            ButtonSegment(value: 2, label: Text('Double')),
-            ButtonSegment(value: 3, label: Text('Triple')),
-          ],
-          selected: {_mult},
-          onSelectionChanged: widget.enabled ? (s) => setState(() => _mult = s.first) : null,
-        ),
-        const SizedBox(height: 8),
-        GridView.count(
-          crossAxisCount: 5,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 6,
-          crossAxisSpacing: 6,
-          childAspectRatio: 1.5,
-          children: [
-            for (var n = 1; n <= 20; n++)
-              FilledButton.tonal(
-                key: Key('dart-$n'),
-                style: FilledButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    backgroundColor: _mult == 3
-                        ? cs.errorContainer
-                        : _mult == 2
-                            ? cs.primaryContainer
-                            : null),
-                onPressed: widget.enabled ? () => _tap(n) : null,
-                child: Text('$n'),
+    return LayoutBuilder(builder: (context, c) {
+      final fill = c.hasBoundedHeight;
+      Widget row(Widget child, {double height = 52}) =>
+          fill ? Expanded(child: child) : SizedBox(height: height, child: child);
+
+      Widget numberButton(int n) => Padding(
+            padding: const EdgeInsets.all(3),
+            child: FilledButton.tonal(
+              key: Key('dart-$n'),
+              style: FilledButton.styleFrom(
+                  minimumSize: Size.zero,
+                  padding: EdgeInsets.zero,
+                  backgroundColor: _mult == 3
+                      ? cs.errorContainer
+                      : _mult == 2
+                          ? cs.primaryContainer
+                          : null),
+              onPressed: widget.enabled ? () => _tap(n) : null,
+              child: FittedBox(child: Text('$n', style: const TextStyle(fontSize: 22))),
+            ),
+          );
+
+      Widget special(Key k, String label, DartThrow d) => Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: OutlinedButton(
+                key: k,
+                style: OutlinedButton.styleFrom(minimumSize: Size.zero),
+                onPressed: widget.enabled ? () => widget.onDart(d) : null,
+                child: Text(label),
               ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Row(children: [
-          Expanded(
-              child: OutlinedButton(
-                  key: const Key('dart-25'),
-                  onPressed: widget.enabled ? () => widget.onDart(DartThrow.outerBull) : null,
-                  child: const Text('25'))),
-          const SizedBox(width: 6),
-          Expanded(
-              child: OutlinedButton(
-                  key: const Key('dart-bull'),
-                  onPressed: widget.enabled ? () => widget.onDart(DartThrow.bullseye) : null,
-                  child: const Text('Bull'))),
-          const SizedBox(width: 6),
-          Expanded(
-              child: OutlinedButton(
-                  key: const Key('dart-miss'),
-                  onPressed: widget.enabled ? () => widget.onDart(DartThrow.miss) : null,
-                  child: const Text('Miss'))),
-        ]),
-      ],
-    );
+            ),
+          );
+
+      return Column(
+        mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 1, label: Text('Single')),
+              ButtonSegment(value: 2, label: Text('Double')),
+              ButtonSegment(value: 3, label: Text('Triple')),
+            ],
+            selected: {_mult},
+            onSelectionChanged: widget.enabled ? (s) => setState(() => _mult = s.first) : null,
+          ),
+          const SizedBox(height: 6),
+          for (var r = 0; r < 4; r++)
+            row(Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var k = 1; k <= 5; k++) Expanded(child: numberButton(r * 5 + k)),
+            ])),
+          row(
+            Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              special(const Key('dart-25'), '25', DartThrow.outerBull),
+              special(const Key('dart-bull'), 'Bull', DartThrow.bullseye),
+              special(const Key('dart-miss'), 'Miss', DartThrow.miss),
+            ]),
+            height: 48,
+          ),
+        ],
+      );
+    });
   }
 }

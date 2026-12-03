@@ -302,6 +302,7 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
         TextField(key: const Key('tournamentName'), controller: _name, decoration: const InputDecoration(labelText: 'Turniername')),
         const SizedBox(height: 12),
         DropdownButtonFormField<TournamentFormat>(
+          isExpanded: true,
           key: const Key('format'),
           value: _format,
           decoration: const InputDecoration(labelText: 'Turnierform'),
@@ -1084,6 +1085,7 @@ class _Schedule extends StatelessWidget {
             Text('${t.plan!.names[pm.aId]}  –  ${t.plan!.names[pm.bId]}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             const SizedBox(height: 12),
             DropdownButtonFormField<String?>(
+              isExpanded: true,
               value: boardId,
               decoration: const InputDecoration(labelText: 'Dartboard'),
               items: [
@@ -1098,6 +1100,7 @@ class _Schedule extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
+              isExpanded: true,
               value: starter,
               decoration: const InputDecoration(labelText: 'Anwurf'),
               items: [

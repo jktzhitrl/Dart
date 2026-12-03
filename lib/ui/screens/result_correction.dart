@@ -125,6 +125,7 @@ class _ResultDialogState extends State<_ResultDialog> {
               _scoreField(match.players[1].name, _scoreB),
               if (usesSets)
                 DropdownButtonFormField<int>(
+                  isExpanded: true,
                   value: _winner,
                   decoration: const InputDecoration(
                     labelText: 'Sieger nach Sätzen',

@@ -123,6 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: const InputDecoration(labelText: 'Dein Name')),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<Role>(
+                    isExpanded: true,
                     value: _demoRole,
                     decoration: const InputDecoration(labelText: 'Rolle (Demo)'),
                     items: [

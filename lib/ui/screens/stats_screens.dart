@@ -173,6 +173,7 @@ class _PlayerStatsViewState extends State<PlayerStatsView> {
             return ListView(padding: const EdgeInsets.all(16), children: [
               if (widget.playerId == null)
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   value: players.any((p) => p.id == pid) ? pid : null,
                   decoration: const InputDecoration(labelText: 'Spieler'),
                   items: [for (final p in players) DropdownMenuItem(value: p.id, child: Text(p.name))],
@@ -196,6 +197,7 @@ class _PlayerStatsViewState extends State<PlayerStatsView> {
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: DropdownButtonFormField<String>(
+                    isExpanded: true,
                     value: myTournaments.any((t) => t.id == _tournamentId) ? _tournamentId : null,
                     decoration: const InputDecoration(labelText: 'Turnier'),
                     items: [for (final t in myTournaments) DropdownMenuItem(value: t.id, child: Text(t.name))],
@@ -206,6 +208,7 @@ class _PlayerStatsViewState extends State<PlayerStatsView> {
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: DropdownButtonFormField<String>(
+                    isExpanded: true,
                     value: all.any((m) => m.id == _matchId) ? _matchId : null,
                     decoration: const InputDecoration(labelText: 'Spiel'),
                     items: [
