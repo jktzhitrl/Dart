@@ -46,7 +46,13 @@ class MatchFormat {
   final int legsToWinSet;
   final int setsToWin;
 
-  const MatchFormat({required this.legsToWinSet, this.setsToWin = 1})
+  /// Feste Anzahl Legs: Das Match endet erst, wenn insgesamt so viele Legs gespielt
+  /// wurden (z. B. 3 - auch bei 2:0 wird das dritte Leg gespielt); Sieger ist, wer
+  /// mehr Legs hat. Bei Gleichstand (gerade Zahl) wird ein Entscheidungsleg gespielt.
+  /// `null` = normales "First to".
+  final int? totalLegs;
+
+  const MatchFormat({required this.legsToWinSet, this.setsToWin = 1, this.totalLegs})
       : assert(legsToWinSet >= 1),
         assert(setsToWin >= 1);
 
@@ -60,20 +66,35 @@ class MatchFormat {
   factory MatchFormat.bestOfSets({required int sets, required int legsPerSet}) =>
       MatchFormat(legsToWinSet: legsPerSet ~/ 2 + 1, setsToWin: sets ~/ 2 + 1);
 
+  /// "Genau N Legs": Es werden immer [n] Legs gespielt, die meisten Legs gewinnen.
+  factory MatchFormat.fixedLegs(int n) {
+    if (n < 1) throw ArgumentError.value(n, 'n', 'muss >= 1 sein');
+    return MatchFormat(legsToWinSet: n, totalLegs: n);
+  }
+
   bool get usesSets => setsToWin > 1;
 
-  /// Maximale Anzahl Legs, wenn nur Legs gespielt werden (Best-of-Länge).
-  int get bestOfLegsCount => legsToWinSet * 2 - 1;
+  /// Feste Gesamtzahl Legs statt "First to"?
+  bool get isFixedLegs => totalLegs != null;
 
-  Map<String, dynamic> toJson() =>
-      {'legsToWinSet': legsToWinSet, 'setsToWin': setsToWin};
+  /// Maximale Anzahl Legs, wenn nur Legs gespielt werden (Best-of-Länge bzw. feste Anzahl).
+  int get bestOfLegsCount => totalLegs ?? legsToWinSet * 2 - 1;
+
+  Map<String, dynamic> toJson() => {
+        'legsToWinSet': legsToWinSet,
+        'setsToWin': setsToWin,
+        if (totalLegs != null) 'totalLegs': totalLegs,
+      };
 
   factory MatchFormat.fromJson(Map<String, dynamic> j) => MatchFormat(
         legsToWinSet: (j['legsToWinSet'] as num).toInt(),
         setsToWin: (j['setsToWin'] as num?)?.toInt() ?? 1,
+        totalLegs: (j['totalLegs'] as num?)?.toInt(),
       );
 
-  String get label => usesSets
+  String get label => totalLegs != null
+      ? 'Genau $totalLegs Legs'
+      : usesSets
       ? 'First to $setsToWin Sätze (je $legsToWinSet Legs)'
       : 'First to $legsToWinSet Legs';
 }

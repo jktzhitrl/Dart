@@ -121,7 +121,22 @@ class X01Match {
         results.add(LegResult(legNo, setNo, current, starter));
         totalLegs[current]++;
         legsWon[current]++;
-        if (legsWon[current] >= rules.format.legsToWinSet) {
+        final fixed = rules.format.totalLegs;
+        if (fixed != null) {
+          // Feste Anzahl Legs: Ende erst nach dem letzten Leg; Sieger = meiste Legs.
+          // Bei Gleichstand (gerade Anzahl) folgt ein Entscheidungsleg.
+          if (results.length >= fixed) {
+            final best = totalLegs.reduce((a, b) => a > b ? a : b);
+            final leaders = [for (var i = 0; i < n; i++) if (totalLegs[i] == best) i];
+            if (leaders.length == 1) {
+              winner = leaders.first;
+              setsWon[winner]++;
+              setNo++;
+              remaining = List<int>.from(remaining)..[current] = 0;
+              break;
+            }
+          }
+        } else if (legsWon[current] >= rules.format.legsToWinSet) {
           setsWon[current]++;
           legsWon = List<int>.filled(n, 0);
           setNo++;
@@ -164,7 +179,7 @@ class X01Match {
   /// Ist das nächste Leg ein Entscheidungsleg (alle Spieler eine Gewinnschwelle
   /// vom Matchsieg entfernt)? Nur sinnvoll bei 2 Spielern.
   bool get isDeciderLeg {
-    if (playerCount != 2 || isFinished) return false;
+    if (playerCount != 2 || isFinished || rules.format.isFixedLegs) return false;
     final f = rules.format;
     final s = state;
     final legsAtMatchPoint = s.legsWon.every((l) => l == f.legsToWinSet - 1);

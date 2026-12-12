@@ -14,7 +14,13 @@ class Qualifier {
   final String playerId;
   final int group;
   final int rankInGroup; // 1-basiert
-  const Qualifier(this.playerId, this.group, this.rankInGroup);
+
+  /// Gruppenergebnis (für die gruppenübergreifende Setzung, wenn alle weiterkommen).
+  final int points;
+  final int legDiff;
+  final int legsFor;
+  const Qualifier(this.playerId, this.group, this.rankInGroup,
+      {this.points = 0, this.legDiff = 0, this.legsFor = 0});
 }
 
 /// Gruppenphase mit anschließender K.-o.-Runde.
@@ -79,9 +85,12 @@ class GroupStage {
   static bool isComplete(List<Fixture> fixtures) => fixtures.every((f) => f.isPlayed);
 
   /// Qualifikanten (die besten [advance] jeder Gruppe).
+  /// Qualifikanten: die besten [advance] jeder Gruppe; `advance <= 0` = ALLE kommen weiter.
   static List<Qualifier> qualifiers(List<List<StandingsRow>> tables, int advance) => [
         for (var gi = 0; gi < tables.length; gi++)
-          for (final row in tables[gi].take(advance)) Qualifier(row.playerId, gi, row.rank),
+          for (final row in advance <= 0 ? tables[gi] : tables[gi].take(advance))
+            Qualifier(row.playerId, gi, row.rank,
+                points: row.points, legDiff: row.legDiff, legsFor: row.legsFor),
       ];
 
   /// Positionsliste für den K.-o.-Baum: Gruppensieger werden gesetzt, Gruppenzweite
@@ -89,12 +98,23 @@ class GroupStage {
   /// Möglichkeit erst später.
   static List<Participant?> knockoutPositions(
     List<Qualifier> qualifiers,
-    Map<String, String> names,
-  ) {
+    Map<String, String> names, {
+    bool bySeedStats = false,
+  }) {
     final q = [...qualifiers]
       ..sort((a, b) {
         final c = a.rankInGroup.compareTo(b.rankInGroup);
         if (c != 0) return c;
+        if (bySeedStats) {
+          // Alle kommen weiter: gruppenübergreifend nach Ergebnis setzen
+          // (1. gegen Letzten, 2. gegen Vorletzten, ...).
+          var d = b.points.compareTo(a.points);
+          if (d != 0) return d;
+          d = b.legDiff.compareTo(a.legDiff);
+          if (d != 0) return d;
+          d = b.legsFor.compareTo(a.legsFor);
+          return d != 0 ? d : a.group.compareTo(b.group);
+        }
         // Bei gleichem Rang: Rang 1 aufsteigend nach Gruppe, danach paarweise getauscht.
         final ga = a.rankInGroup.isOdd ? a.group : (a.group ^ 1);
         final gb = b.rankInGroup.isOdd ? b.group : (b.group ^ 1);
@@ -111,7 +131,9 @@ class GroupStage {
     }
 
     final pairs = size ~/ 2;
-    for (var p = 0; p < pairs; p++) {
+    // Nur eine Gruppe: Es gibt keine "fremden" Gegner; die Setzung bleibt unverändert.
+    final multiGroup = q.map((e) => e.group).toSet().length > 1;
+    for (var p = 0; multiGroup && p < pairs; p++) {
       if (!clash(p)) continue;
       for (var o = 0; o < pairs; o++) {
         if (o == p) continue;

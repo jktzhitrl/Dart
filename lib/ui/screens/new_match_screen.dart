@@ -162,21 +162,40 @@ class GroupLegsPicker extends StatelessWidget {
   final ValueChanged<MatchFormat?> onChanged;
   const GroupLegsPicker({super.key, required this.value, required this.onChanged});
 
-  static const options = [1, 3, 5, 7];
+  /// "Best of N" (First to) – positive Werte im Dropdown.
+  static const bestOfOptions = [1, 3, 5, 7];
+
+  /// "Genau N Legs spielen" – negative Werte im Dropdown.
+  static const fixedOptions = [3, 5, 7];
+
+  int get _current {
+    final v = value;
+    if (v == null) return 0;
+    return v.isFixedLegs ? -v.totalLegs! : v.bestOfLegsCount;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final current = value == null ? 0 : value!.bestOfLegsCount;
+    final current = _current;
+    final known = current == 0 ||
+        (current > 0 && bestOfOptions.contains(current)) ||
+        (current < 0 && fixedOptions.contains(-current));
     return DropdownButtonFormField<int>(
       key: const Key('groupLegs'),
       isExpanded: true,
-      value: current == 0 || options.contains(current) ? current : null,
-      decoration: const InputDecoration(labelText: 'Legs in der Gruppenphase (Best of)'),
+      value: known ? current : null,
+      decoration: const InputDecoration(labelText: 'Legs in der Gruppenphase'),
       items: [
         const DropdownMenuItem(value: 0, child: Text('Wie in der K.-o.-Phase')),
-        for (final n in options) DropdownMenuItem(value: n, child: Text('Best of $n')),
+        for (final n in bestOfOptions) DropdownMenuItem(value: n, child: Text('Best of $n')),
+        for (final n in fixedOptions)
+          DropdownMenuItem(value: -n, child: Text('Immer $n Legs spielen (Sieger nach Legs)')),
       ],
-      onChanged: (v) => onChanged(v == null || v == 0 ? null : MatchFormat.bestOfLegs(v)),
+      onChanged: (v) => onChanged(v == null || v == 0
+          ? null
+          : v > 0
+              ? MatchFormat.bestOfLegs(v)
+              : MatchFormat.fixedLegs(-v)),
     );
   }
 }
