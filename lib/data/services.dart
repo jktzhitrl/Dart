@@ -79,7 +79,7 @@ class TournamentService {
       format: format,
       gameType: gameType,
       rules: rules,
-      groupFormat: format == TournamentFormat.groupsKnockout ? groupFormat : null,
+      groupFormat: format.hasGroupStage ? groupFormat : null,
       isPublic: isPublic,
       status: TournamentStatus.registration,
       inviteCode: _inviteCode(isPublic: isPublic),
@@ -108,8 +108,8 @@ class TournamentService {
     }
     final saved = await repo.saveTournament(t.copyWith(
       rules: t.rules.copyWith(format: format),
-      groupFormat: t.format == TournamentFormat.groupsKnockout ? groupFormat : null,
-      clearGroupFormat: t.format != TournamentFormat.groupsKnockout || groupFormat == null,
+      groupFormat: t.format.hasGroupStage ? groupFormat : null,
+      clearGroupFormat: !t.format.hasGroupStage || groupFormat == null,
     ));
     await _log(by, 'tournament.formats', tournamentId: t.id,
         detail: 'Legs ${format.legsToWinSet}${groupFormat == null ? '' : ' / Gruppe ${groupFormat.legsToWinSet}'}');

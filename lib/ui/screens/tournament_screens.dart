@@ -283,7 +283,7 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
             format: _format,
             gameType: _game,
             rules: _rules,
-            groupFormat: _format == TournamentFormat.groupsKnockout ? _groupFormat : null,
+            groupFormat: _format.hasGroupStage ? _groupFormat : null,
             isPublic: _public,
             boardCount: _boards,
           );
@@ -313,21 +313,37 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
             for (final f in TournamentFormat.values.where((f) => f != TournamentFormat.friendly))
               DropdownMenuItem(value: f, child: Text(f.label)),
           ],
-          onChanged: (f) => setState(() => _format = f ?? _format),
+          onChanged: (f) => setState(() {
+            _format = f ?? _format;
+            // Liga-Modus: Standard sind genau 3 Legs pro Spiel (Sieger nach Legs).
+            if (_format == TournamentFormat.leagueKnockout && _groupFormat == null) {
+              _groupFormat = MatchFormat.fixedLegs(3);
+            }
+          }),
         ),
         const SizedBox(height: 16),
         RulesEditor(
           allowTraining: false,
           gameType: _game,
           rules: _rules,
-          legsLabel: _format == TournamentFormat.groupsKnockout ? 'Legs in der K.-o.-Phase (Best of)' : null,
+          legsLabel: _format.hasGroupStage ? 'Legs in der K.-o.-Phase (Best of)' : null,
           onGameType: (g) => setState(() => _game = g),
           onRules: (r) => setState(() => _rules = r),
         ),
-        if (_format == TournamentFormat.groupsKnockout) ...[
+        if (_format.hasGroupStage) ...[
           const SizedBox(height: 12),
           GroupLegsPicker(value: _groupFormat, onChanged: (f) => setState(() => _groupFormat = f)),
         ],
+        if (_format == TournamentFormat.leagueKnockout)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+                'Ablauf: Jeder spielt gegen jeden (Wertung nach Punkten, dann Leg-Differenz). '
+                'Danach kommen alle weiter: Der K.-o.-Baum wird nach der Tabelle gesetzt – '
+                'der Erste spielt gegen den Letzten, der Zweite gegen den Vorletzten usw.',
+                key: const Key('leagueInfo'),
+                style: TextStyle(color: AppColors.textDim)),
+          ),
         const SizedBox(height: 12),
         Row(children: [
           const Expanded(child: Text('Anzahl Dartboards')),
@@ -819,7 +835,7 @@ class _DrawControls extends StatelessWidget {
   Future<void> _editFormats(BuildContext context, TournamentService svc, AppUser user) async {
     var main = t.rules.format;
     var group = t.groupFormat;
-    final groups = t.format == TournamentFormat.groupsKnockout;
+    final groups = t.format.hasGroupStage;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -882,6 +898,15 @@ class _DrawControls extends StatelessWidget {
                   title: const Text('Gesetzte Spieler berücksichtigen'),
                   value: useSeeds,
                   onChanged: (v) => set(() => useSeeds = v),
+                ),
+              if (t.format == TournamentFormat.leagueKnockout)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                      'Liga + K.-o.: ${n < 2 ? '' : '${n * (n - 1) ~/ 2} Spiele, '}jeder gegen jeden, danach kommen alle weiter. '
+                      'Der K.-o.-Baum wird nach der Tabelle gesetzt (1. gegen Letzten, 2. gegen Vorletzten …).',
+                      key: const Key('leagueDrawInfo'),
+                      style: TextStyle(color: AppColors.textDim)),
                 ),
               if (t.format == TournamentFormat.groupsKnockout) ...[
                 ListTile(
@@ -1047,7 +1072,7 @@ class _DrawPreviewState extends State<_DrawPreview> {
     }
     final rounds = plan.fixtures.map((f) => f.round).toSet().toList()..sort();
     return Text(
-        '${plan.fixtures.length} Begegnungen in ${rounds.length} Runden${plan.format == TournamentFormat.swiss ? ' (Runde 1 gepaart, weitere automatisch)' : ''}.');
+        '${plan.fixtures.length} Begegnungen in ${rounds.length} Runden${plan.format == TournamentFormat.swiss ? ' (Runde 1 gepaart, weitere automatisch)' : ''}${plan.format == TournamentFormat.leagueKnockout ? ' – danach K.-o.-Baum mit allen, nach Tabelle gesetzt' : ''}.');
   }
 }
 
@@ -1136,7 +1161,7 @@ class _Schedule extends StatelessWidget {
               runningMatchIds: running.keys.toSet(),
               onTapMatch: (m) => open(m.id),
             ),
-          if (plan.bracket == null || plan.format == TournamentFormat.groupsKnockout) ...[
+          if (plan.bracket == null || plan.format.hasGroupStage) ...[
             if (plan.bracket != null) const Divider(height: 32),
             _FixtureList(plan: plan, running: running, onTap: canStart || running.isNotEmpty ? open : null, me: user.playerId),
           ],
@@ -1238,7 +1263,7 @@ class _FixtureList extends StatelessWidget {
                             ? Icons.fiber_manual_record
                             : Icons.schedule,
                     color: f.isPlayed ? AppColors.accent : running.containsKey(f.id) ? AppColors.danger : AppColors.textDim),
-                title: Text('${f.group != null ? '[${plan.groups[f.group!].name}] ' : ''}${names[f.homeId]}  –  ${names[f.awayId]}',
+                title: Text('${f.group != null && plan.format == TournamentFormat.groupsKnockout ? '[${plan.groups[f.group!].name}] ' : ''}${names[f.homeId]}  –  ${names[f.awayId]}',
                     style: TextStyle(fontWeight: (f.homeId == me || f.awayId == me) ? FontWeight.w800 : FontWeight.w500)),
                 trailing: f.isPlayed
                     ? Text('${f.homeLegs ?? '-'} : ${f.awayLegs ?? '-'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))
@@ -1269,7 +1294,7 @@ class _Tables extends StatelessWidget {
     }
     return ListView(padding: const EdgeInsets.all(16), children: [
       for (var i = 0; i < tables.length; i++) ...[
-        Text(plan.format == TournamentFormat.groupsKnockout ? 'Gruppe ${plan.groups[i].name}' : 'Rangliste',
+        Text(plan.format == TournamentFormat.groupsKnockout ? 'Gruppe ${plan.groups[i].name}' : (plan.format == TournamentFormat.leagueKnockout ? 'Tabelle (Liga)' : 'Rangliste'),
             style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         GlassCard(
@@ -1278,7 +1303,7 @@ class _Tables extends StatelessWidget {
             names: plan.names,
             highlightPlayerId: me,
             showBuchholz: plan.format == TournamentFormat.swiss,
-            qualifyCount: plan.format == TournamentFormat.groupsKnockout
+            qualifyCount: plan.format.hasGroupStage
                 ? (plan.options.advancePerGroup <= 0 ? 999 : plan.options.advancePerGroup)
                 : null,
           ),

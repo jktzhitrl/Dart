@@ -193,7 +193,7 @@ class _Standings extends StatelessWidget {
         text = row == null
             ? 'Platz –'
             : 'Platz ${row.rank} von ${tbl.length} · ${row.points} Pkt · ${row.wins}S/${row.losses}N';
-        if (plan.format == TournamentFormat.groupsKnockout && plan.phase == PlanPhase.knockout) {
+        if (plan.format.hasGroupStage && plan.phase == PlanPhase.knockout) {
           text += (plan.bracket?.isEliminated(playerId) ?? false) ? ' · K.-o.: ausgeschieden' : ' · im K.-o.';
         }
       } else if (plan.bracket != null) {
