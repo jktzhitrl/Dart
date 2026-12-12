@@ -11,6 +11,7 @@ import 'live_screen.dart';
 import 'new_match_screen.dart';
 import 'stats_screens.dart';
 import 'tournament_screens.dart';
+import '../widgets/glass.dart';
 
 /// Dashboard + persönliches Spielerportal.
 class DashboardScreen extends StatelessWidget {
@@ -69,7 +70,7 @@ class DashboardScreen extends StatelessWidget {
               const SizedBox(height: 20),
               const _SectionTitle('Meine Ergebnisse'),
               if (myFinished.isEmpty)
-                const Card(child: ListTile(title: Text('Noch keine Ergebnisse'), leading: Icon(Icons.history)))
+                const GlassCard(child: ListTile(title: Text('Noch keine Ergebnisse'), leading: Icon(Icons.history)))
               else
                 for (final m in myFinished.take(5)) _ResultTile(match: m, playerId: pid),
               const SizedBox(height: 20),
@@ -88,12 +89,12 @@ class DashboardScreen extends StatelessWidget {
               const SizedBox(height: 20),
               const _SectionTitle('Meine Turniere'),
               if (mine.isEmpty)
-                const Card(child: ListTile(title: Text('Du nimmst an keinem Turnier teil'), leading: Icon(Icons.emoji_events_outlined)))
+                const GlassCard(child: ListTile(title: Text('Du nimmst an keinem Turnier teil'), leading: Icon(Icons.emoji_events_outlined)))
               else
                 for (final t in mine)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Card(
+                    child: GlassCard(
                       child: ListTile(
                         leading: Icon(t.status == TournamentStatus.finished ? Icons.history : Icons.emoji_events, color: AppColors.accent),
                         title: Text(t.name),
@@ -106,7 +107,7 @@ class DashboardScreen extends StatelessWidget {
             ],
             const _SectionTitle('Live jetzt'),
             if (live.isEmpty)
-              const Card(child: ListTile(title: Text('Aktuell läuft kein Spiel'), leading: Icon(Icons.sports_bar)))
+              const GlassCard(child: ListTile(title: Text('Aktuell läuft kein Spiel'), leading: Icon(Icons.sports_bar)))
             else
               for (final m in live.take(4)) MatchTile(match: m),
           ]);
@@ -138,7 +139,7 @@ class _NextMatches extends StatelessWidget {
       if (plan == null || !t.published || plan.isComplete) continue;
       final next = plan.nextMatchFor(playerId);
       if (next == null) {
-        items.add(Card(
+        items.add(GlassCard(
           child: ListTile(
             leading: const Icon(Icons.hourglass_empty),
             title: Text(t.name),
@@ -151,7 +152,7 @@ class _NextMatches extends StatelessWidget {
       }
       final opp = next.playerIds.firstWhere((id) => id != playerId);
       final running = matches.where((m) => m.tournamentId == t.id && m.planMatchId == next.id && m.status != MatchStatus.confirmed).firstOrNull;
-      items.add(Card(
+      items.add(GlassCard(
         child: ListTile(
           key: Key('next-${next.id}'),
           leading: Icon(running != null ? Icons.fiber_manual_record : Icons.schedule,
@@ -168,7 +169,7 @@ class _NextMatches extends StatelessWidget {
       ));
     }
     if (items.isEmpty) {
-      return const Card(child: ListTile(leading: Icon(Icons.event_available), title: Text('Keine anstehenden Spiele')));
+      return const GlassCard(child: ListTile(leading: Icon(Icons.event_available), title: Text('Keine anstehenden Spiele')));
     }
     return Column(children: [for (final w in items) Padding(padding: const EdgeInsets.only(bottom: 8), child: w)]);
   }
@@ -202,7 +203,7 @@ class _Standings extends StatelessWidget {
       } else {
         continue;
       }
-      lines.add(Card(
+      lines.add(GlassCard(
           child: ListTile(
         leading: Icon(Icons.leaderboard, color: AppColors.accent),
         title: Text(t.name),
@@ -210,7 +211,7 @@ class _Standings extends StatelessWidget {
       )));
     }
     if (lines.isEmpty) {
-      return const Card(child: ListTile(leading: Icon(Icons.leaderboard), title: Text('Noch kein Turnierstand')));
+      return const GlassCard(child: ListTile(leading: Icon(Icons.leaderboard), title: Text('Noch kein Turnierstand')));
     }
     return Column(children: [for (final w in lines) Padding(padding: const EdgeInsets.only(bottom: 8), child: w)]);
   }
@@ -226,7 +227,7 @@ class _ResultTile extends StatelessWidget {
     final opp = match.players.where((p) => p.id != playerId).map((p) => p.name).join(', ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Card(
+      child: GlassCard(
         child: ListTile(
           leading: Icon(won ? Icons.check_circle : Icons.cancel, color: won ? AppColors.accent : AppColors.danger),
           title: Text('${won ? 'Sieg' : 'Niederlage'} gegen ${opp.isEmpty ? '–' : opp}'),

@@ -17,6 +17,7 @@ import 'ui/screens/tournament_screens.dart';
 import 'ui/widgets/board_call.dart';
 import 'ui/app_settings.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/glass.dart';
 
 class DartsApp extends StatefulWidget {
   final AppServices services;
@@ -70,8 +71,8 @@ class _DartsAppState extends State<DartsApp> with WidgetsBindingObserver {
     final services = widget.services;
     final brightness = resolveBrightness(
         _settings.themeMode, WidgetsBinding.instance.platformDispatcher.platformBrightness);
-    AppColors.apply(_settings.palette, brightness);
-    final look = '${_settings.palette.name}/${brightness.name}';
+    AppColors.apply(_settings.palette, brightness, glass: _settings.glass);
+    final look = '${_settings.palette.name}/${brightness.name}/${_settings.glass}';
     if (_appliedLook != look) {
       final first = _appliedLook.isEmpty;
       _appliedLook = look;
@@ -103,6 +104,7 @@ class _DartsAppState extends State<DartsApp> with WidgetsBindingObserver {
               value: user ?? _signedOut,
               child: Stack(
                 children: [
+                  if (AppColors.isGlass) const Positioned.fill(child: GlassBackground()),
                   child!,
                   if (playerId != null && user!.role != Role.spectator)
                     BoardCall(

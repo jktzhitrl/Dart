@@ -178,7 +178,11 @@ void main() {
       m = m.copyWith(x01: m.x01!.submitTotal(180).submitTotal(0).submitTotal(41).submitTotal(0));
       for (final l in ScoreLayout.values) {
         await pumpBoard(tester, m, layout: l);
-        expect(find.text('Standard'), findsOneWidget, reason: '$l');
+        if (l == ScoreLayout.arena) {
+          expect(find.byKey(const Key('arenaCheckout')), findsOneWidget, reason: '$l');
+        } else {
+          expect(find.text('Standard'), findsOneWidget, reason: '$l');
+        }
       }
     });
   });

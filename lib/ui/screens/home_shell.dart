@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../widgets/glass.dart';
 import 'dashboard_screen.dart';
 import 'live_screen.dart';
 import 'settings_screen.dart';
@@ -56,7 +57,7 @@ class _HomeShellState extends State<HomeShell> {
         return Scaffold(
           body: SafeArea(
             child: Row(children: [
-              NavigationRail(
+              GlassBar(vertical: true, child: NavigationRail(
                 selectedIndex: _index,
                 extended: c.maxWidth >= 1100,
                 onDestinationSelected: (i) => setState(() => _index = i),
@@ -65,7 +66,7 @@ class _HomeShellState extends State<HomeShell> {
                     NavigationRailDestination(
                         icon: Icon(it.$1), selectedIcon: Icon(it.$2), label: Text(it.$3)),
                 ],
-              ),
+              )),
               Expanded(
                 child: Center(
                   child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1200), child: body),
@@ -77,7 +78,7 @@ class _HomeShellState extends State<HomeShell> {
       }
       return Scaffold(
         body: SafeArea(child: body),
-        bottomNavigationBar: NavigationBar(
+        bottomNavigationBar: GlassBar(child: NavigationBar(
           selectedIndex: _index,
           onDestinationSelected: (i) => setState(() => _index = i),
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -85,7 +86,7 @@ class _HomeShellState extends State<HomeShell> {
             for (final it in _items)
               NavigationDestination(icon: Icon(it.$1), selectedIcon: Icon(it.$2), label: it.$3),
           ],
-        ),
+        )),
       );
     });
   }

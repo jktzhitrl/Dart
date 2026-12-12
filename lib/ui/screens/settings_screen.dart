@@ -9,6 +9,7 @@ import '../../data/repository.dart';
 import '../app_settings.dart';
 import '../theme.dart';
 import 'login_screen.dart';
+import '../widgets/glass.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -22,7 +23,7 @@ class SettingsScreen extends StatelessWidget {
     return ListView(padding: const EdgeInsets.all(16), children: [
       Text('Einstellungen', style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 12),
-      Card(
+      GlassCard(
         child: ListTile(
           leading: const Icon(Icons.person),
           title: Text(user.displayName),
@@ -37,7 +38,7 @@ class SettingsScreen extends StatelessWidget {
       const SizedBox(height: 8),
       const AppearanceCard(),
       const SizedBox(height: 8),
-      Card(
+      GlassCard(
         child: ListTile(
           leading: Icon(services.isRemote ? Icons.cloud_done : Icons.cloud_off,
               color: services.isRemote ? AppColors.accent : AppColors.warning),
@@ -54,7 +55,7 @@ class SettingsScreen extends StatelessWidget {
           builder: (context, snap) {
             final me = snap.data?.where((p) => p.id == user.playerId).firstOrNull;
             if (me == null) return const SizedBox.shrink();
-            return Card(
+            return GlassCard(
               child: ListTile(
                 leading: const Icon(Icons.adjust),
                 title: const Text('Lieblingsdoppel'),
@@ -77,7 +78,7 @@ class SettingsScreen extends StatelessWidget {
         ),
       if (!services.isRemote) ...[
         const SizedBox(height: 8),
-        Card(
+        GlassCard(
           child: ListTile(
             leading: const Icon(Icons.admin_panel_settings),
             title: const Text('Rolle wechseln (nur Demo)'),
@@ -100,7 +101,7 @@ class SettingsScreen extends StatelessWidget {
           stream: repo.watchUsers(),
           builder: (context, snap) => Column(children: [
             for (final u in snap.data ?? const <AppUser>[])
-              Card(
+              GlassCard(
                 child: ListTile(
                   title: Text(u.displayName),
                   subtitle: Text(u.email ?? u.uid),
@@ -123,7 +124,7 @@ class SettingsScreen extends StatelessWidget {
           builder: (context, snap) {
             final list = (snap.data ?? const <AuditEntry>[]).take(30).toList();
             if (list.isEmpty) return Text('Keine Einträge.', style: TextStyle(color: AppColors.textDim));
-            return Card(
+            return GlassCard(
               child: Column(children: [
                 for (final e in list)
                   ListTile(
@@ -154,7 +155,7 @@ class AppearanceCard extends StatelessWidget {
       listenable: AppSettings.instance,
       builder: (context, _) {
         final st = AppSettings.instance;
-        return Card(
+        return GlassCard(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -201,6 +202,25 @@ class AppearanceCard extends StatelessWidget {
                   ),
               ]),
               const SizedBox(height: 16),
+              Text('Stil', style: TextStyle(color: AppColors.textDim)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                ChoiceChip(
+                  key: const Key('style-standard'),
+                  avatar: const Icon(Icons.dashboard_outlined, size: 18),
+                  label: const Text('Standard'),
+                  selected: !st.glass,
+                  onSelected: (_) => st.setGlass(false),
+                ),
+                ChoiceChip(
+                  key: const Key('style-glass'),
+                  avatar: const Icon(Icons.blur_on, size: 18),
+                  label: const Text('Glas'),
+                  selected: st.glass,
+                  onSelected: (_) => st.setGlass(true),
+                ),
+              ]),
+              const SizedBox(height: 16),
               Text('Helligkeit', style: TextStyle(color: AppColors.textDim)),
               const SizedBox(height: 8),
               SegmentedButton<ThemeMode>(
@@ -216,14 +236,20 @@ class AppearanceCard extends StatelessWidget {
               const SizedBox(height: 16),
               Text('Scoreboard-Layout', style: TextStyle(color: AppColors.textDim)),
               const SizedBox(height: 8),
-              SegmentedButton<ScoreLayout>(
+              Wrap(
                 key: const Key('scoreLayout'),
-                segments: [
+                spacing: 8,
+                runSpacing: 8,
+                children: [
                   for (final l in ScoreLayout.values)
-                    ButtonSegment(value: l, icon: Icon(l.icon), label: Text(l.label)),
+                    ChoiceChip(
+                      key: Key('layout-${l.name}'),
+                      avatar: Icon(l.icon, size: 18),
+                      label: Text(l.label),
+                      selected: st.layout == l,
+                      onSelected: (_) => st.setLayout(l),
+                    ),
                 ],
-                selected: {st.layout},
-                onSelectionChanged: (v) => st.setLayout(v.first),
               ),
               const SizedBox(height: 8),
               SwitchListTile(
@@ -238,7 +264,7 @@ class AppearanceCard extends StatelessWidget {
                 key: const Key('animations'),
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Animationen'),
-                subtitle: const Text('Zahlen zählen weich, Effekte bei 180 und Checkout.'),
+                subtitle: const Text('Zahlen zählen weich; Banner und Konfetti bei 180, Bust, Checkout und Leg-Gewinn.'),
                 value: st.animations,
                 onChanged: st.setAnimations,
               ),

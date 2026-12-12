@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/tournament/bracket.dart';
 import '../theme.dart';
+import 'glass.dart';
 
 /// Turnierbaum: Runden als Spalten, horizontal scrollbar. Bei Double Elimination
 /// werden Gewinner-, Verliererbaum und Grand Final untereinander gezeigt.
@@ -31,7 +32,7 @@ class BracketView extends StatelessWidget {
       if (bracket.championId != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Card(
+          child: GlassCard(
             color: AppColors.accentDim,
             child: ListTile(
               leading: Icon(Icons.emoji_events, color: AppColors.warning),

@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../data/board_tablets.dart';
 import '../../data/models.dart';
+import 'glass.dart';
 
 class BoardTabletControls extends StatefulWidget {
   final BoardTablets tablets;
@@ -111,7 +112,7 @@ class _BoardTabletControlsState extends State<BoardTabletControls> {
         for (final s in snapshot.data ?? <BoardTablet>[]) s.boardId: s,
       };
       final boards = widget.tournament.boards;
-      return Card(
+      return GlassCard(
         child: Column(
           children: [
             const ListTile(title: Text('Board-Tablets')),

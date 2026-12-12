@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/models/dart_throw.dart';
 import '../theme.dart';
+import 'glass.dart';
 
 /// Zwischenstand der laufenden Aufnahme: drei Dart-Plätze, Summe und neuer Rest.
 class VisitBar extends StatelessWidget {
@@ -23,7 +24,9 @@ class VisitBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final sum = darts.fold<int>(0, (a, d) => a + d.score);
     final accent = bust ? AppColors.danger : (checkout ? AppColors.warning : AppColors.accent);
-    return Container(
+    return glassBlur(
+      radius: 14,
+      child: Container(
       key: const Key('visitBar'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
@@ -45,6 +48,7 @@ class VisitBar extends StatelessWidget {
           Text('Rest $remaining', style: TextStyle(fontSize: 12, color: AppColors.textDim)),
         ]),
       ]),
+    ),
     );
   }
 }

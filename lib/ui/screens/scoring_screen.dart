@@ -16,6 +16,7 @@ import '../widgets/scoreboard.dart';
 import '../widgets/total_keypad.dart';
 import '../widgets/visit_bar.dart';
 import 'live_screen.dart';
+import '../widgets/glass.dart';
 
 enum _InputKind { board, buttons, total }
 
@@ -366,7 +367,7 @@ class _ScoringScreenState extends State<ScoringScreen> {
       ));
     }
     if (m.isFinished) {
-      items.add(Card(
+      items.add(GlassCard(
         color: AppColors.accentDim,
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -399,7 +400,7 @@ class _ScoringScreenState extends State<ScoringScreen> {
 
   Widget _note(String text, IconData icon) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Card(
+        child: GlassCard(
           child: ListTile(leading: Icon(icon, color: AppColors.warning), title: Text(text)),
         ),
       );

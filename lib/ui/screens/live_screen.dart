@@ -9,6 +9,7 @@ import '../app_settings.dart';
 import '../theme.dart';
 import '../widgets/scoreboard.dart';
 import 'scoring_screen.dart';
+import '../widgets/glass.dart';
 
 /// Liste aller laufenden Spiele (Echtzeit).
 class LiveScreen extends StatelessWidget {
@@ -44,7 +45,7 @@ class LiveScreen extends StatelessWidget {
               ]),
               const SizedBox(height: 8),
               if (live.isEmpty)
-                const Card(child: ListTile(title: Text('Aktuell läuft kein Spiel.'), leading: Icon(Icons.sports_bar))),
+                const GlassCard(child: ListTile(title: Text('Aktuell läuft kein Spiel.'), leading: Icon(Icons.sports_bar))),
               if (grid)
                 Wrap(spacing: 12, runSpacing: 12, children: [
                   for (final m in live) _LiveTile(match: m),
@@ -73,7 +74,7 @@ class _LiveTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: 420,
-      child: Card(
+      child: GlassCard(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => Navigator.push(
@@ -113,7 +114,7 @@ class MatchTile extends StatelessWidget {
     final m = match;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Card(
+      child: GlassCard(
         child: ListTile(
           leading: Icon(
               m.status == MatchStatus.live

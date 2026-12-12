@@ -8,6 +8,7 @@ import '../../data/repository.dart';
 import '../../data/services.dart';
 import '../theme.dart';
 import '../widgets/scoreboard.dart';
+import '../widgets/glass.dart';
 
 String fmt(double? v, {int digits = 1, String suffix = ''}) =>
     v == null ? 'n/v' : '${v.toStringAsFixed(digits)}$suffix';
@@ -81,7 +82,7 @@ class StatsGrid extends StatelessWidget {
             'Nicht verfügbar – dafür sind Einzeldart-Daten (Eingabe pro Wurf) nötig.',
             style: TextStyle(color: AppColors.textDim))
       else
-        Card(
+        GlassCard(
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Column(children: [
@@ -229,7 +230,7 @@ class _PlayerStatsViewState extends State<PlayerStatsView> {
                 ]),
               const SizedBox(height: 12),
               if (stats == null || (stats.legsPlayed == 0 && stats.matchesWon + stats.matchesLost == 0))
-                const Card(
+                const GlassCard(
                     child: ListTile(
                         leading: Icon(Icons.query_stats),
                         title: Text('Noch keine beendeten Spiele'),
@@ -264,7 +265,7 @@ class LeaderboardView extends StatelessWidget {
             return Center(child: Text('Noch keine Ergebnisse.', style: TextStyle(color: AppColors.textDim)));
           }
           return ListView(padding: const EdgeInsets.all(16), children: [
-            Card(
+            GlassCard(
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(columns: const [
@@ -312,7 +313,7 @@ class PlayersView extends StatelessWidget {
           for (final p in players)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Card(
+              child: GlassCard(
                 child: ListTile(
                   leading: PlayerAvatar(p.name),
                   title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),

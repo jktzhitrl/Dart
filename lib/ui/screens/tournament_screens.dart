@@ -22,6 +22,7 @@ import 'live_screen.dart';
 import 'result_correction.dart';
 import 'new_match_screen.dart';
 import 'scoring_screen.dart';
+import '../widgets/glass.dart';
 
 const String _baseUrl = String.fromEnvironment('APP_BASE_URL');
 
@@ -95,7 +96,7 @@ class TournamentListScreen extends StatelessWidget {
             ]),
             const SizedBox(height: 12),
             if (list.isEmpty)
-              const Card(
+              const GlassCard(
                   child: ListTile(
                       leading: Icon(Icons.emoji_events_outlined),
                       title: Text('Noch keine Turniere'),
@@ -103,7 +104,7 @@ class TournamentListScreen extends StatelessWidget {
             for (final t in list)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Card(
+                child: GlassCard(
                   child: ListTile(
                     leading: Icon(Icons.emoji_events, color: AppColors.accent),
                     title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -164,7 +165,7 @@ class _TournamentTrashScreenState extends State<_TournamentTrashScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             for (final tournament in tournaments)
-              Card(child: ListTile(
+              GlassCard(child: ListTile(
                 title: Text(tournament.name),
                 subtitle: Text('Im Papierkorb seit ${dates.formatShortDate(tournament.trash!.movedAt.toLocal())}'),
                 trailing: TextButton.icon(
@@ -570,7 +571,7 @@ class _Overview extends StatelessWidget {
     final registered = t.registrations.any((p) => p.id == user.playerId);
 
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Card(
+      GlassCard(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -633,7 +634,7 @@ class _Participants extends StatelessWidget {
     final user = context.read<AppUser>();
     final manage = can(role, Permission.manageParticipants) && t.status == TournamentStatus.registration;
     final list = t.status == TournamentStatus.registration ? t.registrations : (t.plan?.participants ?? t.registrations);
-    return Card(
+    return GlassCard(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -758,7 +759,7 @@ class _DrawControls extends StatelessWidget {
     final svc = context.read<TournamentService>();
     final user = context.read<AppUser>();
     final plan = t.plan;
-    return Card(
+    return GlassCard(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1050,7 +1051,7 @@ class _Members extends StatelessWidget {
       stream: repo.watchMembers(t.id),
       builder: (context, snap) {
         final members = snap.data ?? const [];
-        return Card(
+        return GlassCard(
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1215,7 +1216,7 @@ class _FixtureList extends StatelessWidget {
         for (final f in plan.fixtures.where((f) => f.round == r))
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Card(
+            child: GlassCard(
               child: ListTile(
                 key: Key('fixture-${f.id}'),
                 dense: true,
@@ -1260,7 +1261,7 @@ class _Tables extends StatelessWidget {
         Text(plan.format == TournamentFormat.groupsKnockout ? 'Gruppe ${plan.groups[i].name}' : 'Rangliste',
             style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        Card(
+        GlassCard(
           child: StandingsTable(
             rows: tables[i],
             names: plan.names,
@@ -1291,7 +1292,7 @@ class _MatchesTab extends StatelessWidget {
         final list = snap.data ?? const <MatchRecord>[];
         return ListView(padding: const EdgeInsets.all(16), children: [
           if (t.boards.isNotEmpty)
-            Card(
+            GlassCard(
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
