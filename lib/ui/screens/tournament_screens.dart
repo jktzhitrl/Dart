@@ -887,20 +887,31 @@ class _DrawControls extends StatelessWidget {
                 ListTile(
                   title: const Text('Gruppengröße'),
                   trailing: DropdownButton<int>(
+                    key: const Key('groupSize'),
                     value: groupSize,
-                    items: [for (var i = 3; i <= 8; i++) DropdownMenuItem(value: i, child: Text('$i'))],
+                    items: [
+                      const DropdownMenuItem(value: 0, child: Text('Eine Gruppe (alle)')),
+                      for (var i = 3; i <= 8; i++) DropdownMenuItem(value: i, child: Text('$i')),
+                    ],
                     onChanged: (v) => set(() => groupSize = v ?? 4),
                   ),
                 ),
                 ListTile(
                   title: const Text('Qualifikanten je Gruppe'),
                   trailing: DropdownButton<int>(
+                    key: const Key('advance'),
                     value: advance,
-                    items: [for (var i = 1; i <= 4; i++) DropdownMenuItem(value: i, child: Text('$i'))],
+                    items: [
+                      const DropdownMenuItem(value: 0, child: Text('Alle')),
+                      for (var i = 1; i <= 4; i++) DropdownMenuItem(value: i, child: Text('$i')),
+                    ],
                     onChanged: (v) => set(() => advance = v ?? 2),
                   ),
                 ),
-                Text('→ ${((n + groupSize - 1) ~/ groupSize)} Gruppen', style: TextStyle(color: AppColors.textDim)),
+                Text(
+                    '→ ${groupSize == 0 ? 1 : ((n + groupSize - 1) ~/ groupSize)} Gruppe(n)'
+                    '${advance == 0 ? ' · alle kommen weiter: K.-o.-Baum nach Tabelle gesetzt (1. gegen Letzten, 2. gegen Vorletzten …)' : ''}',
+                    style: TextStyle(color: AppColors.textDim)),
               ],
               if (t.format == TournamentFormat.swiss)
                 ListTile(
@@ -1267,7 +1278,9 @@ class _Tables extends StatelessWidget {
             names: plan.names,
             highlightPlayerId: me,
             showBuchholz: plan.format == TournamentFormat.swiss,
-            qualifyCount: plan.format == TournamentFormat.groupsKnockout ? plan.options.advancePerGroup : null,
+            qualifyCount: plan.format == TournamentFormat.groupsKnockout
+                ? (plan.options.advancePerGroup <= 0 ? 999 : plan.options.advancePerGroup)
+                : null,
           ),
         ),
         const SizedBox(height: 16),

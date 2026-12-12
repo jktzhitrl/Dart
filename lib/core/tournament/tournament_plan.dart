@@ -47,6 +47,7 @@ class PlanOptions {
   final bool useSeeds;
   final int? groupCount;
   final int? groupSize;
+  /// Qualifikanten je Gruppe; 0 = alle kommen weiter.
   final int advancePerGroup;
   final int? swissRounds;
   final int pointsPerWin;
@@ -134,7 +135,8 @@ class TournamentPlan {
             doubleRound: format == TournamentFormat.league || options.doubleRound, rng: r);
         plan.phase = PlanPhase.rounds;
       case TournamentFormat.groupsKnockout:
-        final gc = options.groupCount;
+        // groupSize 0 = eine einzige Gruppe (jeder gegen jeden), danach K.-o.
+        final gc = options.groupCount ?? (options.groupSize == 0 ? 1 : null);
         plan.groups = GroupStage.draw(participants,
             groupCount: gc, groupSize: gc == null ? options.groupSize : null, rng: r);
         plan.fixtures = GroupStage.fixtures(plan.groups, rng: r);
@@ -279,7 +281,8 @@ class TournamentPlan {
           final tables = GroupStage.standings(groups, fixtures,
               pointsPerWin: options.pointsPerWin, seedOrder: seedOrder);
           final q = GroupStage.qualifiers(tables, options.advancePerGroup);
-          final pos = GroupStage.knockoutPositions(q, names);
+          final pos = GroupStage.knockoutPositions(q, names,
+              bySeedStats: options.advancePerGroup <= 0);
           positions = [for (final p in pos) p?.id];
           bracket = Bracket.singleElimination(pos);
           phase = PlanPhase.knockout;

@@ -75,4 +75,22 @@ void main() {
     expect(saved.rules.format.legsToWinSet, 4);
     expect(find.textContaining('Gruppenphase: First to 2 Legs · K.-o.-Phase: First to 4 Legs'), findsOneWidget);
   });
+
+  testWidgets('Gruppenphase: Immer 3 Legs spielen auswählbar', (t) async {
+    final (_, repo) = await flow.startApp(t, size: const Size(900, 1600));
+    await flow.login(t, 'Alice');
+    await t.tap(find.text('Turniere'));
+    await flow.settle(t);
+    await t.tap(find.byKey(const Key('newTournament')));
+    await flow.settle(t);
+    await pick(t, const Key('format'), TournamentFormat.groupsKnockout.label);
+    await pick(t, const Key('groupLegs'), 'Immer 3 Legs spielen (Sieger nach Legs)');
+    await t.enterText(find.byKey(const Key('tournamentName')), 'Fix-Cup');
+    await t.ensureVisible(find.byKey(const Key('createTournament')));
+    await t.tap(find.byKey(const Key('createTournament')));
+    await flow.settle(t);
+    final saved = (await t.runAsync(() => repo.watchTournaments().first))!.single;
+    expect(saved.groupFormat!.totalLegs, 3);
+    expect(find.textContaining('Gruppenphase: Genau 3 Legs'), findsOneWidget);
+  });
 }

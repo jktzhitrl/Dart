@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* **Gruppenphase mit fester Legs-Anzahl:** Neue Option „Immer 3/5/7 Legs spielen (Sieger nach Legs)“ – das Match
+  endet erst nach der festen Anzahl Legs (auch bei 2:0 wird das dritte gespielt); Sieger ist, wer mehr Legs hat.
+  Die Gruppenphase wertet nach Punkten (Sieg = 2) und Leg-Differenz.
+* **Alle kommen weiter:** Qualifikanten je Gruppe „Alle“ und „Eine Gruppe (alle)“ – danach wird der K.-o.-Baum
+  automatisch nach Tabelle gesetzt (1. gegen Letzten, 2. gegen Vorletzten …, Freilose für die Bestplatzierten).
 * **Glas-Stil** (Einstellungen → Darstellung → Stil → Glas): durchscheinende, unscharfe Flächen mit
   Lichtrand und Schatten auf farbigem Hintergrund, passend zu Farbthema und Hell/Dunkel; gilt für Karten,
   Navigation und Scoreboard. Dialoge und Menüs bleiben für die Lesbarkeit nahezu deckend.

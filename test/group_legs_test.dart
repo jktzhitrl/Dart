@@ -111,4 +111,19 @@ void main() {
     expect(g.isGroupMatch(g.playable.first.id), isTrue);
     expect(g.isGroupMatch('gibt-es-nicht'), isFalse);
   });
+
+  test('Gruppenspiele mit fester Legs-Anzahl und alle kommen weiter', () async {
+    var t = await groupsTournament(groupFormat: MatchFormat.fixedLegs(3), n: 6);
+    t = await svc.draw(admin, t,
+        options: const PlanOptions(groupSize: 0, advancePerGroup: 0), rng: Random(1));
+    t = await svc.publish(admin, t);
+    expect(t.plan!.groups.length, 1);
+    final m = await svc.startMatch(admin, t, t.plan!.playable.first);
+    expect(m.x01!.rules.format.totalLegs, 3);
+    expect(m.x01!.rules.format.isFixedLegs, isTrue);
+    // K.-o.-Format bleibt unberührt
+    expect(t.rulesFor(groupPhase: false).format.totalLegs, isNull);
+    final copy = TournamentRecord.fromJson(t.toJson());
+    expect(copy.groupFormat!.totalLegs, 3);
+  });
 }
