@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* **Glas-Stil ist jetzt Standard** auf Geräten ohne gespeicherte Auswahl (die Darstellung wird pro Gerät gespeichert;
+  wer „Standard“ bewusst gewählt hat, behält ihn).
+
 * **Gruppenphase mit fester Legs-Anzahl:** Neue Option „Immer 3/5/7 Legs spielen (Sieger nach Legs)“ – das Match
   endet erst nach der festen Anzahl Legs (auch bei 2:0 wird das dritte gespielt); Sieger ist, wer mehr Legs hat.
   Die Gruppenphase wertet nach Punkten (Sieg = 2) und Leg-Differenz.

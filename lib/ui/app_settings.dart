@@ -42,7 +42,16 @@ class AppSettings extends ChangeNotifier {
   AppSettings._();
   static final AppSettings instance = AppSettings._();
 
-  /// Für Tests: frische Instanz-Werte.
+  /// Standardwerte für Geräte ohne gespeicherte Auswahl: Der Glas-Stil ist an.
+  static const bool defaultGlass = true;
+
+  /// Setzt auf die Standardwerte der App zurück (Glas an).
+  static void resetToDefaults() {
+    resetForTests();
+    instance._glass = defaultGlass;
+  }
+
+  /// Für Tests: schlichte Basiswerte (Standard-Stil, damit Widget-Tests ohne Unschärfe laufen).
   static void resetForTests() {
     final s = instance;
     s._palette = AppPalette.green;
@@ -58,7 +67,7 @@ class AppSettings extends ChangeNotifier {
   ScoreLayout _layout = ScoreLayout.classic;
   bool _animations = true;
   bool _liveGrid = false;
-  bool _glass = false;
+  bool _glass = defaultGlass;
 
   AppPalette get palette => _palette;
   ThemeMode get themeMode => _themeMode;
