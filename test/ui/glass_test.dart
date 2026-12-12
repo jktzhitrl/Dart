@@ -70,6 +70,33 @@ void main() {
     });
   });
 
+  group('Glas als Standard', () {
+    test('Gerät ohne gespeicherte Auswahl startet im Glas-Stil', () async {
+      expect(AppSettings.defaultGlass, isTrue);
+      AppSettings.resetToDefaults();
+      SharedPreferences.setMockInitialValues({});
+      await AppSettings.instance.load();
+      expect(AppSettings.instance.glass, isTrue);
+    });
+
+    test('eine bewusst gewählte Auswahl "Standard" bleibt erhalten', () async {
+      SharedPreferences.setMockInitialValues({'ui_glass': false});
+      AppSettings.resetToDefaults();
+      await AppSettings.instance.load();
+      expect(AppSettings.instance.glass, isFalse);
+    });
+
+    testWidgets('App startet ohne Speicher im Glas-Stil mit Hintergrund', (t) async {
+      AppSettings.resetToDefaults();
+      await flow.startApp(t, size: const Size(390, 844));
+      expect(AppColors.isGlass, isTrue);
+      expect(find.byType(GlassBackground), findsOneWidget);
+      await flow.login(t, 'Alice');
+      expect(find.byType(BackdropFilter), findsWidgets);
+      expect(t.takeException(), isNull);
+    });
+  });
+
   group('Glas-Widgets', () {
     testWidgets('GlassCard ist im Standardstil eine normale Karte', (t) async {
       await t.pumpWidget(MaterialApp(theme: buildTheme(), home: const Scaffold(body: GlassCard(child: Text('Hallo')))));
