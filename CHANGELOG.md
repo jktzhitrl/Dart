@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+* **Glas-Stil** (Einstellungen → Darstellung → Stil → Glas): durchscheinende, unscharfe Flächen mit
+  Lichtrand und Schatten auf farbigem Hintergrund, passend zu Farbthema und Hell/Dunkel; gilt für Karten,
+  Navigation und Scoreboard. Dialoge und Menüs bleiben für die Lesbarkeit nahezu deckend.
+* **Arena-Layout** (Scoreboard-Layout „Arena“, angelehnt an Turnier-Scoreboards im Stil von Autodarts): breite
+  Spielerzeilen mit großen Restpunkten, Leg-/Satz-Kästchen, Dart-Feldern der Aufnahme und Checkout-Leiste.
+* **Animationen:** Banner bei 180, Bust, Checkout, Leg- und Matchgewinn (Konfetti), Wackeln bei Bust,
+  Aufblitzen bei Punkteänderung, weicher Spielerwechsel; sie laufen auf allen Geräten, die das Spiel ansehen,
+  und lassen sich abschalten.
+
 * **Gruppenphase mit weniger Legs als die K.-o.-Phase:** Bei „Gruppenphase + K.-o.“ lässt sich die Legs-Anzahl
   (Best of 1/3/5/7) für die Gruppenphase getrennt festlegen – beim Anlegen und bis zur Veröffentlichung der
   Auslosung auch nachträglich („Legs ändern“). Jedes Gruppenspiel startet automatisch mit dem Gruppenformat,

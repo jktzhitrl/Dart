@@ -50,6 +50,7 @@ class AppSettings extends ChangeNotifier {
     s._layout = ScoreLayout.classic;
     s._animations = true;
     s._liveGrid = false;
+    s._glass = false;
   }
 
   AppPalette _palette = AppPalette.green;
@@ -57,11 +58,15 @@ class AppSettings extends ChangeNotifier {
   ScoreLayout _layout = ScoreLayout.classic;
   bool _animations = true;
   bool _liveGrid = false;
+  bool _glass = false;
 
   AppPalette get palette => _palette;
   ThemeMode get themeMode => _themeMode;
   ScoreLayout get layout => _layout;
   bool get animations => _animations;
+
+  /// Glas-Stil: durchscheinende, unscharfe Flächen auf farbigem Hintergrund.
+  bool get glass => _glass;
 
   /// Live-Übersicht als Raster (mehrere Spiele nebeneinander).
   bool get liveGrid => _liveGrid;
@@ -74,6 +79,7 @@ class AppSettings extends ChangeNotifier {
   static const _kLayout = 'ui_layout';
   static const _kAnim = 'ui_anim';
   static const _kGrid = 'ui_live_grid';
+  static const _kGlass = 'ui_glass';
 
   Future<void> load() async {
     try {
@@ -83,6 +89,7 @@ class AppSettings extends ChangeNotifier {
       _layout = ScoreLayout.values.asNameMap()[p.getString(_kLayout)] ?? _layout;
       _animations = p.getBool(_kAnim) ?? _animations;
       _liveGrid = p.getBool(_kGrid) ?? _liveGrid;
+      _glass = p.getBool(_kGlass) ?? _glass;
       notifyListeners();
     } catch (_) {
       // Ohne Speicher gelten die Standardwerte.
@@ -119,5 +126,10 @@ class AppSettings extends ChangeNotifier {
   Future<void> setLiveGrid(bool v) {
     _liveGrid = v;
     return _save((p) => p.setBool(_kGrid, v));
+  }
+
+  Future<void> setGlass(bool v) {
+    _glass = v;
+    return _save((p) => p.setBool(_kGlass, v));
   }
 }
