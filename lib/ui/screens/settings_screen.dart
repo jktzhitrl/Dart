@@ -216,14 +216,20 @@ class AppearanceCard extends StatelessWidget {
               const SizedBox(height: 16),
               Text('Scoreboard-Layout', style: TextStyle(color: AppColors.textDim)),
               const SizedBox(height: 8),
-              SegmentedButton<ScoreLayout>(
+              Wrap(
                 key: const Key('scoreLayout'),
-                segments: [
+                spacing: 8,
+                runSpacing: 8,
+                children: [
                   for (final l in ScoreLayout.values)
-                    ButtonSegment(value: l, icon: Icon(l.icon), label: Text(l.label)),
+                    ChoiceChip(
+                      key: Key('layout-${l.name}'),
+                      avatar: Icon(l.icon, size: 18),
+                      label: Text(l.label),
+                      selected: st.layout == l,
+                      onSelected: (_) => st.setLayout(l),
+                    ),
                 ],
-                selected: {st.layout},
-                onSelectionChanged: (v) => st.setLayout(v.first),
               ),
               const SizedBox(height: 8),
               SwitchListTile(
@@ -238,7 +244,7 @@ class AppearanceCard extends StatelessWidget {
                 key: const Key('animations'),
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Animationen'),
-                subtitle: const Text('Zahlen zählen weich, Effekte bei 180 und Checkout.'),
+                subtitle: const Text('Zahlen zählen weich; Banner und Konfetti bei 180, Bust, Checkout und Leg-Gewinn.'),
                 value: st.animations,
                 onChanged: st.setAnimations,
               ),

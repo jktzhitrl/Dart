@@ -23,7 +23,11 @@ enum ScoreLayout {
   compact('Kompakt', Icons.table_rows_outlined),
 
   /// Breitbild mit sehr großen Ziffern (Fernseher/Beamer).
-  wide('Breitbild', Icons.tv);
+  wide('Breitbild', Icons.tv),
+
+  /// Arena: breite Spielerzeilen mit großen Restpunkten, Dart-Feldern der Aufnahme,
+  /// Leg-Anzeige und Checkout-Leiste (angelehnt an Turnier-Scoreboards im Stil von Autodarts).
+  arena('Arena', Icons.sports_score);
 
   final String label;
   final IconData icon;

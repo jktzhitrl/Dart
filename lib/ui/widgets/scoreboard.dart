@@ -8,6 +8,7 @@ import '../../core/models/rules.dart';
 import '../../data/models.dart';
 import '../app_settings.dart';
 import '../theme.dart';
+import 'score_effects.dart';
 
 String initials(String name) {
   final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
@@ -137,6 +138,7 @@ class ScoreboardView extends StatelessWidget {
           match: match,
           tv: tv || layout == ScoreLayout.wide,
           compact: layout == ScoreLayout.compact && !tv,
+          arena: layout == ScoreLayout.arena,
           favs: favoriteDoubles,
           boardName: boardName,
         );
@@ -149,6 +151,7 @@ class _X01Board extends StatelessWidget {
   final MatchRecord match;
   final bool tv;
   final bool compact;
+  final bool arena;
   final Map<String, int?> favs;
   final String? boardName;
   const _X01Board({
@@ -156,6 +159,7 @@ class _X01Board extends StatelessWidget {
     required this.tv,
     required this.favs,
     this.compact = false,
+    this.arena = false,
     this.boardName,
   });
 
@@ -191,26 +195,55 @@ class _X01Board extends StatelessWidget {
         );
 
     final players = [for (var i = 0; i < match.players.length; i++) dataFor(i)];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _Header(match: match, tv: tv, boardName: boardName),
-        const SizedBox(height: 8),
-        if (compact)
-          _CompactBoard(players: players)
-        else
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < players.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(child: _PlayerCard(key: Key('player-card-$i'), d: players[i], tv: tv)),
-                ]
-              ],
+
+    // Effekt für die jüngste Aufnahme (180, Bust, Checkout, Leg-/Matchgewinn).
+    ScoreEffect? effect;
+    if (latest != null) {
+      final who = match.players[latest.playerIndex].name;
+      if (latest.checkout) {
+        effect = s.isFinished
+            ? ScoreEffect(ScoreEffectKind.matchWin, 'SIEG', '$who · Checkout ${latest.points}')
+            : ScoreEffect(ScoreEffectKind.legWin, 'LEG', '$who · Checkout ${latest.points}');
+      } else if (latest.bust) {
+        effect = ScoreEffect(ScoreEffectKind.bust, 'BUST', who);
+      } else if (latest.points == 180) {
+        effect = ScoreEffect(ScoreEffectKind.oneEighty, '180', who);
+      }
+    }
+
+    return ScoreEffectsOverlay(
+      visitId: latest?.id,
+      visitCount: x.visits.length,
+      effect: effect,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Header(match: match, tv: tv, boardName: boardName),
+          const SizedBox(height: 8),
+          if (arena)
+            Column(children: [
+              for (var i = 0; i < players.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _ArenaRow(key: Key('player-card-$i'), d: players[i], tv: tv),
+                ),
+            ])
+          else if (compact)
+            _CompactBoard(players: players)
+          else
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < players.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(child: _PlayerCard(key: Key('player-card-$i'), d: players[i], tv: tv)),
+                  ]
+                ],
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -348,7 +381,9 @@ class _CompactRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = this.d;
-    return AnimatedContainer(
+    return ShakeOnTrigger(
+      trigger: d.badge?.bust == true ? d.badge.id : null,
+      child: AnimatedContainer(
       duration: AppSettings.instance.duration(250),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
@@ -420,6 +455,7 @@ class _CompactRow extends StatelessWidget {
               favoriteDouble: d.favoriteDouble),
         ],
       ]),
+    ),
     );
   }
 }
@@ -455,7 +491,17 @@ class _PlayerCard extends StatelessWidget {
     final d = this.d;
     final scale = tv ? 1.7 : 1.0;
     final glow = d.winner ? AppColors.warning : AppColors.accent;
-    return AnimatedContainer(
+    return ShakeOnTrigger(
+      trigger: d.badge?.bust == true ? d.badge.id : null,
+      child: AnimatedScale(
+        scale: d.active || d.winner ? 1.0 : 0.975,
+        duration: AppSettings.instance.duration(300),
+        curve: Curves.easeOut,
+        child: FlashOnChange(
+          value: d.remaining,
+          color: AppColors.accent,
+          radius: BorderRadius.circular(22),
+          child: AnimatedContainer(
       duration: AppSettings.instance.duration(300),
       curve: Curves.easeOut,
       padding: EdgeInsets.all(12 * scale),
@@ -541,6 +587,9 @@ class _PlayerCard extends StatelessWidget {
                 large: tv),
           ],
         ],
+      ),
+          ),
+        ),
       ),
     );
   }
@@ -675,6 +724,286 @@ class _ClockBoard extends StatelessWidget {
   }
 }
 
+
+/// Dart-Feld der Aufnahme (Arena): Treffer erscheinen mit kurzer Einschlag-Animation.
+class _DartSlot extends StatelessWidget {
+  final DartThrow? dart;
+  final int index;
+  final double scale;
+  const _DartSlot({required this.dart, required this.index, required this.scale});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = dart;
+    final color = d == null
+        ? AppColors.border
+        : d.isTriple
+            ? const Color(0xFFC0392B)
+            : d.isDouble
+                ? AppColors.accentDim
+                : d.isMiss
+                    ? AppColors.textDim
+                    : AppColors.surfaceHigh;
+    return AnimatedContainer(
+      duration: AppSettings.instance.duration(180),
+      width: 66 * scale,
+      height: 42 * scale,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: d == null ? Colors.transparent : color,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: d == null ? AppColors.border : color.withValues(alpha: 0.9), width: 1.5),
+      ),
+      child: AnimatedSwitcher(
+        duration: AppSettings.instance.duration(240),
+        switchInCurve: Curves.easeOutBack,
+        transitionBuilder: (child, anim) => ScaleTransition(
+          scale: Tween<double>(begin: 1.7, end: 1).animate(anim),
+          child: FadeTransition(opacity: anim, child: child),
+        ),
+        child: Text(
+          d == null ? '${index + 1}' : d.label,
+          key: ValueKey('${index}_${d?.label}'),
+          style: TextStyle(
+            fontSize: 19 * scale,
+            fontWeight: FontWeight.w800,
+            color: d == null ? AppColors.textDim : Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Anzeige der Legs (und Sätze) als große Kästchen.
+class _LegsBox extends StatelessWidget {
+  final int legs;
+  final int sets;
+  final bool showSets;
+  final double scale;
+  const _LegsBox({required this.legs, required this.sets, required this.showSets, required this.scale});
+
+  Widget _cell(String label, int v) => Container(
+        padding: EdgeInsets.symmetric(horizontal: 12 * scale, vertical: 4 * scale),
+        decoration: BoxDecoration(
+          color: AppColors.background.withValues(alpha: AppColors.isDark ? 0.45 : 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(label, style: TextStyle(fontSize: 10 * scale, letterSpacing: 1.2, color: AppColors.textDim)),
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: v.toDouble()),
+            duration: AppSettings.instance.duration(350),
+            builder: (context, x, _) => Text('${x.round()}',
+                style: bigNumber.copyWith(fontSize: 34 * scale, color: AppColors.text)),
+          ),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        if (showSets) ...[_cell('SETS', sets), SizedBox(width: 8 * scale)],
+        _cell('LEGS', legs),
+      ]);
+}
+
+/// Arena-Layout: breite Spielerzeile (angelehnt an Turnier-Scoreboards im Stil von Autodarts).
+class _ArenaRow extends StatelessWidget {
+  final _PlayerData d;
+  final bool tv;
+  const _ArenaRow({super.key, required this.d, required this.tv});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = this.d;
+    final s = tv ? 1.5 : 1.0;
+    final glow = d.winner ? AppColors.warning : AppColors.accent;
+    final highlighted = d.active || d.winner;
+
+    // Dart-Felder: aktiver Spieler = laufende Aufnahme, sonst die letzte Aufnahme.
+    final List<DartThrow>? shown = d.active ? d.draft : (d.lastVisit?.darts as List<DartThrow>?);
+    final inactiveTotal = !d.active && d.lastVisit != null && d.lastVisit.darts == null;
+
+    return ShakeOnTrigger(
+      trigger: d.badge?.bust == true ? d.badge.id : null,
+      child: AnimatedScale(
+        scale: highlighted ? 1.0 : 0.985,
+        duration: AppSettings.instance.duration(300),
+        curve: Curves.easeOut,
+        child: FlashOnChange(
+          value: d.remaining,
+          color: AppColors.accent,
+          child: AnimatedContainer(
+            duration: AppSettings.instance.duration(300),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [
+                highlighted ? Color.lerp(AppColors.surfaceHigh, glow, 0.16)! : AppColors.surface,
+                AppColors.surface,
+              ]),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                  color: d.winner ? AppColors.warning : (d.active ? AppColors.accent : AppColors.border),
+                  width: highlighted ? 2 : 1),
+              boxShadow: [
+                if (highlighted) BoxShadow(color: glow.withValues(alpha: 0.26), blurRadius: 26, spreadRadius: 1),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(17),
+              // Stack statt IntrinsicHeight: Die Höhe ergibt sich aus dem Inhalt
+              // (Checkout-Leiste animiert ihre Größe).
+              child: Stack(children: [
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: AnimatedContainer(
+                    duration: AppSettings.instance.duration(300),
+                    width: (d.active ? 10 : 4) * s,
+                    color: d.winner ? AppColors.warning : (d.active ? AppColors.accent : AppColors.border),
+                  ),
+                ),
+                  Padding(
+                      padding: EdgeInsets.fromLTRB((d.active ? 24 : 18) * s, 12 * s, 14 * s, 12 * s),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          PlayerAvatar(d.name, radius: 20 * s),
+                          SizedBox(width: 10 * s),
+                          Flexible(
+                            child: Text(d.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 24 * s, fontWeight: FontWeight.w800)),
+                          ),
+                          if (d.startedLeg)
+                            Padding(
+                              padding: EdgeInsets.only(left: 8 * s),
+                              child: Icon(Icons.adjust, size: 18 * s, color: AppColors.textDim),
+                            ),
+                          if (d.winner)
+                            Padding(
+                              padding: EdgeInsets.only(left: 8 * s),
+                              child: Icon(Icons.emoji_events, size: 24 * s, color: AppColors.warning),
+                            ),
+                          if (d.badge != null)
+                            Padding(
+                              padding: EdgeInsets.only(left: 10 * s),
+                              child: _EventBadge(visit: d.badge, scale: s),
+                            ),
+                          const Spacer(),
+                          _LegsBox(legs: d.legs, sets: d.sets, showSets: d.showSets, scale: s),
+                        ]),
+                        SizedBox(height: 8 * s),
+                        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                          Expanded(
+                            flex: 5,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(d.active ? 'AM WURF' : 'LETZTE AUFNAHME',
+                                  style: TextStyle(
+                                      fontSize: 10 * s,
+                                      letterSpacing: 1.4,
+                                      color: d.active ? AppColors.accent : AppColors.textDim)),
+                              SizedBox(height: 4 * s),
+                              if (inactiveTotal)
+                                Text(d.lastVisit.bust ? 'BUST' : 'Σ ${d.lastVisit.points}',
+                                    style: TextStyle(
+                                        fontSize: 26 * s,
+                                        fontWeight: FontWeight.w800,
+                                        color: d.lastVisit.bust ? AppColors.danger : AppColors.text))
+                              else
+                                Wrap(spacing: 6 * s, runSpacing: 6 * s, children: [
+                                  for (var i = 0; i < 3; i++)
+                                    _DartSlot(
+                                      index: i,
+                                      scale: s,
+                                      dart: shown != null && i < shown.length ? shown[i] : null,
+                                    ),
+                                ]),
+                              SizedBox(height: 8 * s),
+                              Wrap(spacing: 16 * s, runSpacing: 2, children: [
+                                _Mini('Ø Leg', d.average == null ? '–' : d.average!.toStringAsFixed(1), s),
+                                _Mini('Ø Match',
+                                    d.matchAverage == null ? '–' : d.matchAverage!.toStringAsFixed(1), s),
+                                _Mini('Darts', '${d.dartsInLeg}', s),
+                              ]),
+                            ]),
+                          ),
+                          Expanded(
+                            flex: 5,
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: _CountingNumber(
+                                  value: d.remaining,
+                                  textKey: const Key('remaining'),
+                                  style: bigNumber.copyWith(
+                                      fontSize: 104 * s, color: d.active ? AppColors.accent : AppColors.text),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ]),
+                        if (d.active) ...[
+                          SizedBox(height: 8 * s),
+                          _ArenaCheckout(d: d, scale: s),
+                        ],
+                      ]),
+                    ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Checkout-Leiste der Arena: Standardweg und eine Alternative als große Dart-Felder.
+class _ArenaCheckout extends StatelessWidget {
+  final _PlayerData d;
+  final double scale;
+  const _ArenaCheckout({required this.d, required this.scale});
+
+  @override
+  Widget build(BuildContext context) {
+    final sug = CheckoutCalculator(outMode: d.outMode)
+        .suggestions(d.remaining, dartsLeft: d.dartsLeft, favoriteDouble: d.favoriteDouble)
+        .take(2)
+        .toList();
+    return AnimatedSize(
+      duration: AppSettings.instance.duration(250),
+      curve: Curves.easeOut,
+      alignment: Alignment.topLeft,
+      child: sug.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : Container(
+              key: const Key('arenaCheckout'),
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(horizontal: 12 * scale, vertical: 8 * scale),
+              decoration: BoxDecoration(
+                color: AppColors.warning.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.warning.withValues(alpha: 0.6)),
+              ),
+              child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 18 * scale, runSpacing: 6 * scale, children: [
+                Text('CHECKOUT',
+                    style: TextStyle(
+                        fontSize: 12 * scale,
+                        letterSpacing: 1.6,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.warning)),
+                for (final x in sug)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (final t in x.route.darts) ...[_DartChip(t, large: true), SizedBox(width: 6 * scale)],
+                  ]),
+              ]),
+            ),
+    );
+  }
+}
 
 /// Kleines Menü zum schnellen Wechseln des Scoreboard-Layouts.
 class LayoutMenuButton extends StatelessWidget {
