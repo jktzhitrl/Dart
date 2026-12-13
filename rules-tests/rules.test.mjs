@@ -124,6 +124,32 @@ describe('Turniere', () => {
     await assertFails(updateDoc(doc(db('pl'), 'tournaments/t1'), {
       registrations: [me], name: 'Hack', version: 2 }));
   });
+  it('Gast ohne Konto: nur bei offener Anmeldung, genau ein Eintrag mit eigener ID', async () => {
+    const me = { id: 'guest_guest', name: 'Gast Gustav', seed: null };
+    const ok = { registrations: [me], guestIds: ['guest_guest'], version: 2 };
+    // Anmeldung ohne Konto nicht freigegeben
+    await assertFails(updateDoc(doc(guest(), 'tournaments/t2'), ok));
+    await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'tournaments/t2'), { openSignup: true }));
+    // nicht öffentlich
+    await assertFails(updateDoc(doc(guest(), 'tournaments/t1'), ok));
+    // komplett ohne Sitzung
+    await assertFails(updateDoc(doc(anon(), 'tournaments/t2'), ok));
+    // fremde ID, Setzplatz, zu kurzer Name, fehlende guestIds, weitere Felder
+    await assertFails(updateDoc(doc(guest(), 'tournaments/t2'), { ...ok, registrations: [{ ...me, id: 'pl-pl' }] }));
+    await assertFails(updateDoc(doc(guest(), 'tournaments/t2'), { ...ok, registrations: [{ ...me, seed: 1 }] }));
+    await assertFails(updateDoc(doc(guest(), 'tournaments/t2'), { ...ok, registrations: [{ ...me, name: 'x' }] }));
+    await assertFails(updateDoc(doc(guest(), 'tournaments/t2'), { registrations: [me], version: 2 }));
+    await assertFails(updateDoc(doc(guest(), 'tournaments/t2'), { ...ok, name: 'Hack' }));
+    // gültig
+    await assertSucceeds(updateDoc(doc(guest(), 'tournaments/t2'), ok));
+    // kein zweiter Eintrag derselben Sitzung
+    await assertFails(updateDoc(doc(guest(), 'tournaments/t2'), {
+      registrations: [me, { ...me, name: 'Nochmal' }], guestIds: ['guest_guest', 'guest_guest'], version: 3 }));
+    // nach der Auslosung gesperrt
+    await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'tournaments/t2'),
+      { status: 'drawn', registrations: [], guestIds: [] }));
+    await assertFails(updateDoc(doc(guest(), 'tournaments/t2'), { ...ok, version: 3 }));
+  });
   it('Selbstanmeldung nach Auslosung gesperrt', async () => {
     await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'tournaments/t1'), { status: 'drawn' }));
     await assertFails(updateDoc(doc(db('pl'), 'tournaments/t1'), {

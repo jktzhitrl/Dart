@@ -103,6 +103,29 @@ service cloud.firestore {
         && onlyChanges(['correction', 'winnerId', 'version', 'updatedAt']);
     }
 
+    // Gast-Anmeldung ohne Konto (anonyme Sitzung): genau ein Eintrag mit der
+    // festen ID 'guest_<uid>', nur ein Name (2-30 Zeichen), kein Setzplatz.
+    function guestEntry() { return 'guest_' + uid(); }
+    function validGuestSignup() {
+      let before = resource.data.registrations;
+      let after = request.resource.data.registrations;
+      let entry = after[after.size() - 1];
+      let ids = resource.data.get('guestIds', []);
+      return signedIn() && !hasAccount()
+        && resource.data.isPublic == true
+        && resource.data.get('openSignup', false) == true
+        && resource.data.status == 'registration'
+        && onlyChanges(['registrations', 'guestIds', 'version'])
+        && after.size() == before.size() + 1
+        && after.hasAll(before)
+        && !(guestEntry() in ids)
+        && request.resource.data.guestIds == ids.concat([guestEntry()])
+        && entry.keys().hasOnly(['id', 'name', 'seed'])
+        && entry.id == guestEntry()
+        && entry.name is string && entry.name.size() >= 2 && entry.name.size() <= 30
+        && entry.get('seed', null) == null;
+    }
+
     function versionBumped() {
       return request.resource.data.version == resource.data.version + 1;
     }
@@ -181,6 +204,8 @@ service cloud.firestore {
               && request.resource.data.registrations.hasAll(resource.data.registrations)
               && request.resource.data.registrations[request.resource.data.registrations.size() - 1].id
                   == userDoc().playerId)
+          // Gast ohne Konto: sich selbst eintragen (wenn die Leitung es erlaubt)
+          || validGuestSignup()
           // Schreiber: nur Boardbelegung
           || (onlyChanges(['boards', 'version']) && isStaff(tid))
         );
