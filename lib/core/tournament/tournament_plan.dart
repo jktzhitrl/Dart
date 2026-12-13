@@ -12,6 +12,11 @@ enum TournamentFormat {
   doubleElimination,
   roundRobin,
   groupsKnockout,
+
+  /// Liga-Modus: jeder gegen jeden (feste Legs-Anzahl, Wertung nach Punkten), danach kommen
+  /// ALLE weiter und spielen einen K.-o.-Baum, der nach der Tabelle gesetzt ist
+  /// (1. gegen Letzten, 2. gegen Vorletzten ...).
+  leagueKnockout,
   swiss,
   league,
   friendly,
@@ -23,10 +28,15 @@ extension TournamentFormatX on TournamentFormat {
         TournamentFormat.doubleElimination => 'Doppel-K.-o.',
         TournamentFormat.roundRobin => 'Jeder gegen jeden',
         TournamentFormat.groupsKnockout => 'Gruppenphase + K.-o.',
+        TournamentFormat.leagueKnockout => 'Liga + K.-o. (alle kommen weiter)',
         TournamentFormat.swiss => 'Schweizer System',
         TournamentFormat.league => 'Liga (Hin- und Rückrunde)',
         TournamentFormat.friendly => 'Freundschaftsspiel',
       };
+
+  /// Hat eine Gruppen-/Ligaphase vor dem K.-o.-Baum.
+  bool get hasGroupStage =>
+      this == TournamentFormat.groupsKnockout || this == TournamentFormat.leagueKnockout;
 }
 
 enum PlanPhase { groups, knockout, rounds, finished }
@@ -120,8 +130,16 @@ class TournamentPlan {
       throw ArgumentError('Teilnehmer-IDs müssen eindeutig sein');
     }
     final r = rng ?? Random();
+    // Liga + K.-o.: immer eine Gruppe, alle kommen weiter.
+    final eff = format == TournamentFormat.leagueKnockout
+        ? PlanOptions(
+            useSeeds: options.useSeeds,
+            groupSize: 0,
+            advancePerGroup: 0,
+            pointsPerWin: options.pointsPerWin)
+        : options;
     final plan = TournamentPlan._(
-        format: format, participants: List.of(participants), options: options);
+        format: format, participants: List.of(participants), options: eff);
     switch (format) {
       case TournamentFormat.singleElimination:
       case TournamentFormat.doubleElimination:
@@ -135,10 +153,11 @@ class TournamentPlan {
             doubleRound: format == TournamentFormat.league || options.doubleRound, rng: r);
         plan.phase = PlanPhase.rounds;
       case TournamentFormat.groupsKnockout:
+      case TournamentFormat.leagueKnockout:
         // groupSize 0 = eine einzige Gruppe (jeder gegen jeden), danach K.-o.
-        final gc = options.groupCount ?? (options.groupSize == 0 ? 1 : null);
+        final gc = eff.groupCount ?? (eff.groupSize == 0 ? 1 : null);
         plan.groups = GroupStage.draw(participants,
-            groupCount: gc, groupSize: gc == null ? options.groupSize : null, rng: r);
+            groupCount: gc, groupSize: gc == null ? eff.groupSize : null, rng: r);
         plan.fixtures = GroupStage.fixtures(plan.groups, rng: r);
         plan.phase = PlanPhase.groups;
       case TournamentFormat.swiss:
@@ -163,7 +182,7 @@ class TournamentPlan {
   /// Tauscht zwei Positionen der Erstrundenauslosung (nur vor dem ersten Ergebnis).
   /// Gültig für K.-o.-Formate; bei Gruppen: [swapGroupMembers].
   void swapPositions(int i, int j) {
-    if (bracket == null || phase != PlanPhase.knockout || format == TournamentFormat.groupsKnockout) {
+    if (bracket == null || phase != PlanPhase.knockout || format.hasGroupStage) {
       throw StateError('Positionen können nur im K.-o.-Baum getauscht werden');
     }
     if (hasResults) throw StateError('Auslosung nach erstem Ergebnis nicht mehr änderbar');
@@ -201,8 +220,7 @@ class TournamentPlan {
 
   /// Gehört die Begegnung [matchId] zur Gruppenphase (nicht zur K.-o.-Runde)?
   bool isGroupMatch(String matchId) =>
-      format == TournamentFormat.groupsKnockout &&
-      fixtures.any((f) => f.id == matchId && f.group != null);
+      format.hasGroupStage && fixtures.any((f) => f.id == matchId && f.group != null);
 
   bool get hasResults =>
       (bracket?.matches.any((m) => m.winnerId != null && !m.isBye) ?? false) ||
@@ -219,8 +237,12 @@ class TournamentPlan {
     final f = fixtures.where((f) => f.id == id);
     if (f.isNotEmpty) {
       final x = f.first;
-      final grp = x.group != null ? 'Gruppe ${groups[x.group!].name} · ' : '';
-      return '$grp Runde ${x.round}'.trim();
+      final grp = x.group == null
+          ? ''
+          : format == TournamentFormat.leagueKnockout
+              ? 'Liga · '
+              : 'Gruppe ${groups[x.group!].name} · ';
+      return '${grp}Runde ${x.round}';
     }
     return null;
   }
@@ -277,6 +299,7 @@ class TournamentPlan {
     if (!fixtures.every((f) => f.isPlayed)) return;
     switch (format) {
       case TournamentFormat.groupsKnockout:
+      case TournamentFormat.leagueKnockout:
         if (phase == PlanPhase.groups) {
           final tables = GroupStage.standings(groups, fixtures,
               pointsPerWin: options.pointsPerWin, seedOrder: seedOrder);
@@ -332,6 +355,7 @@ class TournamentPlan {
         initial._buildBracket();
         initial.phase = PlanPhase.knockout;
       case TournamentFormat.groupsKnockout:
+      case TournamentFormat.leagueKnockout:
         initial.bracket = null;
         initial.positions = const [];
         initial.phase = PlanPhase.groups;
@@ -366,7 +390,7 @@ class TournamentPlan {
 
   /// Tabellen: je Gruppe eine (Gruppen), sonst eine Gesamttabelle.
   List<List<StandingsRow>> tables() {
-    if (format == TournamentFormat.groupsKnockout) {
+    if (format.hasGroupStage) {
       return GroupStage.standings(groups, fixtures,
           pointsPerWin: options.pointsPerWin, seedOrder: seedOrder);
     }

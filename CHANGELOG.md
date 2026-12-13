@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* **Neuer Turniermodus „Liga + K.-o. (alle kommen weiter)“:** Jeder spielt gegen jeden (Standard: immer 3 Legs pro
+  Spiel, Sieger nach Legs; Wertung nach Punkten, dann Leg-Differenz). Danach kommen alle weiter, und der
+  K.-o.-Baum wird automatisch nach der Tabelle gesetzt – der Erste spielt gegen den Letzten, der Zweite gegen
+  den Vorletzten usw. (Freilose für die Bestplatzierten). Legs für Liga und K.-o. sind getrennt einstellbar.
+
 * **Glas-Stil ist jetzt Standard** auf Geräten ohne gespeicherte Auswahl (die Darstellung wird pro Gerät gespeichert;
   wer „Standard“ bewusst gewählt hat, behält ihn).
 
