@@ -70,6 +70,7 @@ class TournamentService {
     required X01Rules rules,
     MatchFormat? groupFormat,
     bool isPublic = true,
+    bool openSignup = false,
     int boardCount = 2,
   }) async {
     _require(by.role, Permission.createTournament);
@@ -86,6 +87,7 @@ class TournamentService {
       createdBy: by.uid,
       createdAt: DateTime.now().toUtc(),
       boards: [for (var i = 1; i <= boardCount; i++) BoardInfo('b$i', 'Board $i')],
+      openSignup: isPublic && openSignup,
     );
     final saved = await repo.saveTournament(t);
     await repo.setMember(saved.id, TournamentMember(by.uid, by.displayName, Role.director));
@@ -162,6 +164,51 @@ class TournamentService {
       }
     }
     await _log(by, 'tournament.join', tournamentId: t.id, detail: player.name);
+    return saved;
+  }
+
+  /// Trägt einen Gast ohne Konto ein (anonyme Sitzung [by]). Jede Sitzung kann
+  /// sich genau einmal eintragen; die ID ist `guest_<uid>`.
+  Future<TournamentRecord> joinAsGuest(AppUser by, TournamentRecord t, String name) async {
+    final n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (n.length < 2 || n.length > 30) {
+      throw ArgumentError('Bitte einen Namen mit 2 bis 30 Zeichen eingeben.');
+    }
+    if (by.uid.isEmpty) throw PermissionDenied('Keine Sitzung.');
+    final gid = TournamentRecord.guestIdFor(by.uid);
+    var cur = t;
+    for (var attempt = 0;; attempt++) {
+      if (cur.registrations.any((p) => p.id == gid)) return cur;
+      if (!cur.guestSignupOpen) {
+        throw StateError('Die Anmeldung ohne Konto ist für dieses Turnier nicht (mehr) möglich.');
+      }
+      if (cur.guestIds.contains(gid)) {
+        throw StateError('Von diesem Gerät wurde schon jemand eingetragen.');
+      }
+      if (cur.registrations.any((p) => p.name.toLowerCase() == n.toLowerCase())) {
+        throw StateError('Der Name „$n“ ist schon eingetragen.');
+      }
+      try {
+        return await repo.saveTournament(cur.copyWith(
+          registrations: [...cur.registrations, Participant(id: gid, name: n)],
+          guestIds: [...cur.guestIds, gid],
+        ));
+      } on VersionConflict {
+        if (attempt >= 2) rethrow;
+        cur = (await repo.watchTournament(cur.id).first) ?? cur;
+      }
+    }
+  }
+
+  /// Leitung schaltet die Anmeldung ohne Konto ein/aus (nur öffentliche Turniere).
+  Future<TournamentRecord> setOpenSignup(AppUser by, TournamentRecord t, bool open) async {
+    final role = await roleIn(by, t);
+    _require(role, Permission.manageParticipants);
+    if (open && !t.isPublic) {
+      throw StateError('Die Anmeldung ohne Konto gibt es nur bei öffentlichen Turnieren.');
+    }
+    final saved = await repo.saveTournament(t.copyWith(openSignup: open));
+    await _log(by, 'tournament.openSignup', tournamentId: t.id, detail: open ? 'an' : 'aus');
     return saved;
   }
 

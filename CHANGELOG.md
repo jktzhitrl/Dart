@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Eintragen ohne Konto: Bei öffentlichen Turnieren kann die Leitung „Eintragen ohne Konto erlauben“ einschalten (beim Anlegen standardmäßig an). Spieler öffnen den Turnierlink/QR-Code, tippen „Ohne Konto eintragen“ und geben nur ihren Namen ein. Technisch: anonyme Firebase-Sitzung, Teilnehmer-ID `guest_<uid>`, pro Sitzung genau ein Eintrag; die Firestore-Regeln prüfen ID, Namenslänge (2–30), Anmeldephase und Freigabe. Gäste sind in der Teilnehmerliste markiert und können von der Leitung entfernt werden.
+
 - Gruppen mit eigenem Board: Bei mehreren Gruppen zeigt die Übersicht jede Gruppe mit ihren Spielern und ihrem Board (Gruppe A → Board 1, Gruppe B → Board 2 …). Der Spielplan ist nach Gruppen getrennt, die Board-Zuweisung legt Gruppenspiele nur auf das Board der eigenen Gruppe. Im Auslosungsdialog lässt sich die Anzahl der Gruppen direkt wählen.
 
 - Turnierbaum-Vorschau im Spielplan bei Gruppen- und Liga-Turnieren (Platzhalter bis zum Ende der Gruppenphase).

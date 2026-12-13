@@ -11,6 +11,7 @@ import '../../core/tournament/board_scheduler.dart' show BoardScheduler;
 import '../../core/tournament/participant.dart';
 import '../../core/tournament/round_robin.dart' show Fixture;
 import '../../core/tournament/tournament_plan.dart';
+import '../../data/auth_service.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../data/services.dart';
@@ -264,6 +265,7 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
   X01Rules _rules = const X01Rules();
   MatchFormat? _groupFormat;
   bool _public = true;
+  bool _openSignup = true;
   int _boards = 2;
   bool _busy = false;
 
@@ -288,6 +290,7 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
             rules: _rules,
             groupFormat: _format.hasGroupStage ? _groupFormat : null,
             isPublic: _public,
+            openSignup: _openSignup,
             boardCount: _boards,
           );
       if (!mounted) return;
@@ -360,6 +363,15 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
           value: _public,
           onChanged: (v) => setState(() => _public = v),
         ),
+        if (_public)
+          SwitchListTile(
+            key: const Key('openSignupCreate'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Eintragen ohne Konto erlauben'),
+            subtitle: const Text('Spieler tragen sich über den Turnierlink nur mit Namen ein'),
+            value: _openSignup,
+            onChanged: (v) => setState(() => _openSignup = v),
+          ),
         const SizedBox(height: 12),
         FilledButton(key: const Key('createTournament'), onPressed: _busy ? null : _create, child: const Text('Turnier anlegen')),
       ]),
@@ -612,11 +624,17 @@ class _Overview extends StatelessWidget {
       ),
       const SizedBox(height: 12),
       if (t.status == TournamentStatus.registration && onSignIn != null)
-        FilledButton.icon(
-          onPressed: onSignIn,
-          icon: const Icon(Icons.how_to_reg),
-          label: const Text('Zum Teilnehmen anmelden'),
-        ),
+        t.guestSignupOpen
+            ? TextButton.icon(
+                onPressed: onSignIn,
+                icon: const Icon(Icons.login),
+                label: const Text('Mit Konto anmelden'),
+              )
+            : FilledButton.icon(
+                onPressed: onSignIn,
+                icon: const Icon(Icons.how_to_reg),
+                label: const Text('Zum Teilnehmen anmelden'),
+              ),
       if (t.status == TournamentStatus.registration && can(role, Permission.joinTournament) && user.playerId != null && !registered)
         FilledButton.icon(
           key: const Key('registerSelf'),
@@ -630,6 +648,18 @@ class _Overview extends StatelessWidget {
         ),
       if (registered && t.status == TournamentStatus.registration)
         ListTile(leading: Icon(Icons.check_circle, color: AppColors.accent), title: Text('Du bist angemeldet.')),
+      if (user.role == Role.spectator && t.status == TournamentStatus.registration)
+        _GuestSignup(t: t),
+      if (staff && t.isPublic && t.status == TournamentStatus.registration)
+        SwitchListTile(
+          key: const Key('openSignupToggle'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.person_add_alt),
+          title: const Text('Eintragen ohne Konto erlauben'),
+          subtitle: const Text('Spieler tragen sich über den Turnierlink nur mit Namen ein'),
+          value: t.openSignup,
+          onChanged: (v) => _run(context, () => svc.setOpenSignup(user, t, v)),
+        ),
       const SizedBox(height: 8),
       if (t.plan != null && t.plan!.hasMultipleGroups && (t.published || staff)) ...[
         _GroupBoards(t: t, me: user.playerId),
@@ -643,6 +673,100 @@ class _Overview extends StatelessWidget {
         _Members(t: t, role: role),
       ],
     ]);
+  }
+}
+
+/// Eintragen ohne Konto: Name eingeben, fertig. Ohne Sitzung wird vorher eine
+/// anonyme Sitzung gestartet; jede Sitzung kann sich genau einmal eintragen.
+class _GuestSignup extends StatefulWidget {
+  final TournamentRecord t;
+  const _GuestSignup({required this.t});
+
+  @override
+  State<_GuestSignup> createState() => _GuestSignupState();
+}
+
+class _GuestSignupState extends State<_GuestSignup> {
+  bool _busy = false;
+
+  Future<void> _signup() async {
+    final name = await _askName();
+    if (name == null || !mounted) return;
+    final auth = context.read<AuthService>();
+    final svc = context.read<TournamentService>();
+    final messenger = ScaffoldMessenger.of(context);
+    var user = context.read<AppUser>();
+    setState(() => _busy = true);
+    try {
+      if (user.uid.isEmpty) user = await auth.signInAsSpectator();
+      await svc.joinAsGuest(user, widget.t, name);
+      messenger.showSnackBar(SnackBar(content: Text('Du bist eingetragen als „${name.trim()}“.')));
+    } on Object catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(_message(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _message(Object e) => switch (e) {
+        ArgumentError(:final message) => '$message',
+        StateError(:final message) => message,
+        VersionConflict() => 'Gerade hat sich jemand anderes eingetragen – bitte nochmal versuchen.',
+        _ => 'Eintragen fehlgeschlagen. Bitte später erneut versuchen.',
+      };
+
+  Future<String?> _askName() {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Ohne Konto eintragen'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(
+            key: const Key('guestName'),
+            controller: c,
+            autofocus: true,
+            maxLength: 30,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Dein Name', hintText: 'So erscheinst du im Turnier'),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
+          Text('Ohne Konto werden keine Statistiken gespeichert. Pro Gerät kann sich eine Person eintragen.',
+              style: TextStyle(color: AppColors.textDim, fontSize: 12)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Abbrechen')),
+          FilledButton(key: const Key('guestConfirm'), onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Eintragen')),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = context.watch<AppUser>();
+    final t = widget.t;
+    final mine = user.uid.isEmpty
+        ? null
+        : t.registrations.where((p) => p.id == TournamentRecord.guestIdFor(user.uid)).firstOrNull;
+    if (mine != null) {
+      return ListTile(
+        key: const Key('guestRegistered'),
+        leading: Icon(Icons.check_circle, color: AppColors.accent),
+        title: Text('Du bist eingetragen als „${mine.name}“.'),
+        subtitle: const Text('Die Auslosung erscheint hier, sobald sie veröffentlicht ist.'),
+      );
+    }
+    if (!t.guestSignupOpen) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: FilledButton.icon(
+        key: const Key('guestSignup'),
+        onPressed: _busy ? null : _signup,
+        icon: const Icon(Icons.how_to_reg),
+        label: const Text('Ohne Konto eintragen'),
+      ),
+    );
   }
 }
 
@@ -757,6 +881,9 @@ class _Participants extends StatelessWidget {
                   backgroundColor: AppColors.accentDim,
                   child: Text(p.seed?.toString() ?? '–', style: const TextStyle(fontSize: 12))),
               title: Text(p.name),
+              subtitle: t.guestIds.contains(p.id)
+                  ? Text('Gast (ohne Konto)', style: TextStyle(color: AppColors.textDim, fontSize: 12))
+                  : null,
               trailing: manage
                   ? Row(mainAxisSize: MainAxisSize.min, children: [
                       IconButton(

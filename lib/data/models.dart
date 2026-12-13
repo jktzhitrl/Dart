@@ -138,6 +138,12 @@ class TournamentRecord {
   final List<BoardInfo> boards;
   final int version;
 
+  /// Spieler dürfen sich ohne Konto (als Gast) eintragen – nur bei öffentlichen Turnieren.
+  final bool openSignup;
+
+  /// Teilnehmer-IDs, die sich als Gast eingetragen haben (`guest_<uid>`).
+  final List<String> guestIds;
+
   const TournamentRecord({
     required this.id,
     required this.name,
@@ -156,6 +162,8 @@ class TournamentRecord {
     this.published = false,
     this.boards = const [],
     this.version = 0,
+    this.openSignup = false,
+    this.guestIds = const [],
   });
 
   TournamentRecord copyWith({
@@ -173,6 +181,8 @@ class TournamentRecord {
     int? version,
     TournamentTrash? trash,
     bool restore = false,
+    bool? openSignup,
+    List<String>? guestIds,
   }) =>
       TournamentRecord(
         id: id,
@@ -192,7 +202,15 @@ class TournamentRecord {
         boards: boards ?? this.boards,
         version: version ?? this.version,
         trash: restore ? null : (trash ?? this.trash),
+        openSignup: openSignup ?? this.openSignup,
+        guestIds: guestIds ?? this.guestIds,
       );
+
+  /// Gast-ID der anonymen Sitzung [uid].
+  static String guestIdFor(String uid) => 'guest_$uid';
+
+  /// Gast-Anmeldung ist gerade möglich.
+  bool get guestSignupOpen => openSignup && isPublic && status == TournamentStatus.registration && trash == null;
 
   /// Regeln für eine Begegnung des Turniers: In der Gruppenphase gilt – falls
   /// gesetzt – das eigene Format ([groupFormat]), sonst [rules].
@@ -234,6 +252,8 @@ class TournamentRecord {
         'published': published,
         'boards': boards.map((b) => b.toJson()).toList(),
         'version': version,
+        if (openSignup) 'openSignup': true,
+        if (guestIds.isNotEmpty) 'guestIds': guestIds,
       };
 
   factory TournamentRecord.fromJson(Map<String, dynamic> j) => TournamentRecord(
@@ -266,6 +286,8 @@ class TournamentRecord {
             BoardInfo.fromJson(Map<String, dynamic>.from(b as Map))
         ],
         version: (j['version'] as num?)?.toInt() ?? 0,
+        openSignup: j['openSignup'] as bool? ?? false,
+        guestIds: [for (final g in (j['guestIds'] as List? ?? [])) g as String],
       );
 }
 
