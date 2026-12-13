@@ -33,9 +33,9 @@ void main() {
 
     await pick(t, const Key('format'), TournamentFormat.groupsKnockout.label);
     expect(find.byKey(const Key('groupLegs')), findsOneWidget);
-    expect(find.text('Legs in der K.-o.-Phase (Best of)'), findsOneWidget);
+    expect(find.text('Legs K.-o.-Phase'), findsOneWidget);
 
-    await pick(t, const Key('groupLegs'), 'Best of 1');
+    await pick(t, const Key('groupLegs'), 'Best of 1 (1 Leg)');
     await t.enterText(find.byKey(const Key('tournamentName')), 'Sommer-Cup');
     await t.ensureVisible(find.byKey(const Key('createTournament')));
     await t.tap(find.byKey(const Key('createTournament')));
@@ -65,8 +65,8 @@ void main() {
     await t.ensureVisible(find.byKey(const Key('editFormats')));
     await t.tap(find.byKey(const Key('editFormats')));
     await flow.settle(t);
-    await pick(t, const Key('groupLegs'), 'Best of 3');
-    await pick(t, const Key('mainLegs'), 'Best of 7');
+    await pick(t, const Key('groupLegs'), 'First to 2 (Best of 3)');
+    await pick(t, const Key('mainLegs'), 'First to 4 (Best of 7)');
     await t.tap(find.byKey(const Key('saveFormats')));
     await flow.settle(t);
 
