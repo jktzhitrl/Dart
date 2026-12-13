@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Gruppen mit eigenem Board: Bei mehreren Gruppen zeigt die Übersicht jede Gruppe mit ihren Spielern und ihrem Board (Gruppe A → Board 1, Gruppe B → Board 2 …). Der Spielplan ist nach Gruppen getrennt, die Board-Zuweisung legt Gruppenspiele nur auf das Board der eigenen Gruppe. Im Auslosungsdialog lässt sich die Anzahl der Gruppen direkt wählen.
+
 - Turnierbaum-Vorschau im Spielplan bei Gruppen- und Liga-Turnieren (Platzhalter bis zum Ende der Gruppenphase).
 - Dropdown-Menüs im Glas-Look sind jetzt deckend.
 

@@ -330,7 +330,8 @@ class TournamentService {
     }
     final ready = [
       for (final pm in plan.playable)
-        if (!runningPlanIds.contains(pm.id)) PendingMatch(pm.id, pm.round, pm.playerIds)
+        if (!runningPlanIds.contains(pm.id)) PendingMatch(pm.id, pm.round, pm.playerIds,
+              allowedBoardIds: t.allowedBoardIdsFor(pm.id))
     ];
     return BoardScheduler(minRest: minRest).assign(
       ready: ready,
