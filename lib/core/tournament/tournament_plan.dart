@@ -130,11 +130,14 @@ class TournamentPlan {
       throw ArgumentError('Teilnehmer-IDs müssen eindeutig sein');
     }
     final r = rng ?? Random();
-    // Liga + K.-o.: immer eine Gruppe, alle kommen weiter.
+    // Liga + K.-o.: eine Liga oder mehrere Liga-Gruppen (groupCount > 1);
+    // es kommen immer alle weiter, gesetzt wird gruppenübergreifend nach Tabelle.
+    final leagueGroups = (options.groupCount ?? 1) > 1 ? options.groupCount : null;
     final eff = format == TournamentFormat.leagueKnockout
         ? PlanOptions(
             useSeeds: options.useSeeds,
-            groupSize: 0,
+            groupCount: leagueGroups,
+            groupSize: leagueGroups == null ? 0 : null,
             advancePerGroup: 0,
             pointsPerWin: options.pointsPerWin)
         : options;
@@ -194,7 +197,7 @@ class TournamentPlan {
 
   /// Tauscht zwei Spieler zwischen Gruppen (vor dem ersten Ergebnis).
   void swapGroupMembers(String playerA, String playerB) {
-    if (format != TournamentFormat.groupsKnockout || phase != PlanPhase.groups) {
+    if (!format.hasGroupStage || phase != PlanPhase.groups) {
       throw StateError('Nur in der Gruppenphase möglich');
     }
     if (hasResults) throw StateError('Auslosung nach erstem Ergebnis nicht mehr änderbar');
@@ -250,7 +253,7 @@ class TournamentPlan {
       final x = f.first;
       final grp = x.group == null
           ? ''
-          : format == TournamentFormat.leagueKnockout
+          : format == TournamentFormat.leagueKnockout && groups.length <= 1
               ? 'Liga · '
               : 'Gruppe ${groups[x.group!].name} · ';
       return '${grp}Runde ${x.round}';

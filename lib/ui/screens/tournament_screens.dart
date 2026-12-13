@@ -1110,15 +1110,33 @@ class _DrawControls extends StatelessWidget {
                   value: useSeeds,
                   onChanged: (v) => set(() => useSeeds = v),
                 ),
-              if (t.format == TournamentFormat.leagueKnockout)
+              if (t.format == TournamentFormat.leagueKnockout) ...[
+                _OptionRow(
+                  label: 'Liga-Gruppen',
+                  child: DropdownButton<int>(
+                    key: const Key('leagueGroups'),
+                    value: groupCount < 2 ? 1 : groupCount,
+                    items: [
+                      const DropdownMenuItem(value: 1, child: Text('Eine Liga')),
+                      for (var i = 2; i <= (n ~/ 2).clamp(2, 8); i++)
+                        DropdownMenuItem(value: i, child: Text('$i Gruppen')),
+                    ],
+                    onChanged: (v) => set(() => groupCount = (v ?? 1) < 2 ? 0 : v!),
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(
-                      'Liga + K.-o.: ${n < 2 ? '' : '${n * (n - 1) ~/ 2} Spiele, '}jeder gegen jeden, danach kommen alle weiter. '
-                      'Der K.-o.-Baum wird nach der Tabelle gesetzt (1. gegen Letzten, 2. gegen Vorletzten …).',
+                      groupCount < 2
+                          ? 'Liga + K.-o.: ${n < 2 ? '' : '${n * (n - 1) ~/ 2} Spiele, '}jeder gegen jeden, danach kommen alle weiter. '
+                              'Der K.-o.-Baum wird nach der Tabelle gesetzt (1. gegen Letzten, 2. gegen Vorletzten …).'
+                          : 'Liga in $groupCount Gruppen: in jeder Gruppe jeder gegen jeden, danach kommen alle weiter. '
+                              'Gesetzt wird gruppenübergreifend nach Platz und Punkten – der Beste spielt gegen den Schwächsten.'
+                              '${t.boards.isEmpty ? '' : '\n' + [for (var g = 0; g < groupCount && g < 8; g++) 'Gruppe ${String.fromCharCode(65 + g)} → ${BoardScheduler.boardIndicesForGroup(g, groupCount, t.boards.length).map((i) => t.boards[i].name).join(', ')}'].join('\n')}',
                       key: const Key('leagueDrawInfo'),
                       style: TextStyle(color: AppColors.textDim)),
                 ),
+              ],
               if (t.format == TournamentFormat.groupsKnockout) ...[
                 _OptionRow(
                   label: 'Anzahl Gruppen',
@@ -1589,7 +1607,7 @@ class _Tables extends StatelessWidget {
     }
     return ListView(padding: const EdgeInsets.all(16), children: [
       for (var i = 0; i < tables.length; i++) ...[
-        Text(plan.format == TournamentFormat.groupsKnockout ? 'Gruppe ${plan.groups[i].name}' : (plan.format == TournamentFormat.leagueKnockout ? 'Tabelle (Liga)' : 'Rangliste'),
+        Text(plan.hasMultipleGroups ? 'Gruppe ${plan.groups[i].name}' : (plan.format == TournamentFormat.leagueKnockout ? 'Tabelle (Liga)' : 'Rangliste'),
             style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         GlassCard(
