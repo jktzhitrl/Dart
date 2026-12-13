@@ -7,7 +7,9 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/auth/permissions.dart';
 import '../../core/models/ids.dart';
 import '../../core/models/rules.dart';
+import '../../core/tournament/board_scheduler.dart' show BoardScheduler;
 import '../../core/tournament/participant.dart';
+import '../../core/tournament/round_robin.dart' show Fixture;
 import '../../core/tournament/tournament_plan.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
@@ -629,6 +631,10 @@ class _Overview extends StatelessWidget {
       if (registered && t.status == TournamentStatus.registration)
         ListTile(leading: Icon(Icons.check_circle, color: AppColors.accent), title: Text('Du bist angemeldet.')),
       const SizedBox(height: 8),
+      if (t.plan != null && t.plan!.hasMultipleGroups && (t.published || staff)) ...[
+        _GroupBoards(t: t, me: user.playerId),
+        const SizedBox(height: 12),
+      ],
       _Participants(t: t, role: role),
       const SizedBox(height: 16),
       if (staff) _DrawControls(t: t, role: role, run: (f) => _run(context, f)),
@@ -637,6 +643,82 @@ class _Overview extends StatelessWidget {
         _Members(t: t, role: role),
       ],
     ]);
+  }
+}
+
+/// Gruppen mit ihren Spielern und dem Board, an dem die Gruppe spielt.
+class _GroupBoards extends StatelessWidget {
+  final TournamentRecord t;
+  final String? me;
+  const _GroupBoards({required this.t, this.me});
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = t.plan!;
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final cards = [
+      for (var gi = 0; gi < plan.groups.length; gi++)
+        _groupCard(context, gi, plan.groups[gi].name, plan.groups[gi].playerIds, plan.names),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text('Gruppen (${plan.groups.length})', style: Theme.of(context).textTheme.titleMedium),
+      ),
+      if (wide)
+        Wrap(spacing: 12, runSpacing: 12, children: [
+          for (final c in cards) SizedBox(width: (MediaQuery.sizeOf(context).width - 56) / 2, child: c),
+        ])
+      else
+        for (final c in cards) Padding(padding: const EdgeInsets.only(bottom: 12), child: c),
+    ]);
+  }
+
+  Widget _groupCard(BuildContext context, int gi, String name, List<String> ids, Map<String, String> names) {
+    final boards = t.boardsForGroup(gi);
+    final boardText = boards.isEmpty ? 'Kein Board' : boards.map((b) => b.name).join(', ');
+    return GlassCard(
+      key: Key('groupCard$gi'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text('Gruppe $name',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.accentDim,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.adjust, size: 16, color: AppColors.accent),
+                const SizedBox(width: 6),
+                Text(boardText, style: const TextStyle(fontWeight: FontWeight.w700)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          for (final id in ids)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                Icon(Icons.person, size: 18, color: id == me ? AppColors.accent : AppColors.textDim),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(names[id] ?? id,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontWeight: id == me ? FontWeight.w800 : FontWeight.w500,
+                          color: id == me ? AppColors.accent : null)),
+                ),
+              ]),
+            ),
+        ]),
+      ),
+    );
   }
 }
 
@@ -882,6 +964,7 @@ class _DrawControls extends StatelessWidget {
   Future<PlanOptions?> _askOptions(BuildContext context, TournamentRecord t) async {
     var useSeeds = t.registrations.any((p) => p.seed != null);
     var groupSize = 4;
+    var groupCount = 0; // 0 = nach Gruppengröße
     var advance = 2;
     var swissRounds = 0;
     final n = t.registrations.length;
@@ -891,7 +974,7 @@ class _DrawControls extends StatelessWidget {
         builder: (ctx, set) => AlertDialog(
           title: const Text('Auslosung'),
           content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (t.format == TournamentFormat.singleElimination ||
                   t.format == TournamentFormat.doubleElimination ||
                   t.format == TournamentFormat.groupsKnockout)
@@ -910,9 +993,21 @@ class _DrawControls extends StatelessWidget {
                       style: TextStyle(color: AppColors.textDim)),
                 ),
               if (t.format == TournamentFormat.groupsKnockout) ...[
-                ListTile(
-                  title: const Text('Gruppengröße'),
-                  trailing: DropdownButton<int>(
+                _OptionRow(
+                  label: 'Anzahl Gruppen',
+                  child: DropdownButton<int>(
+                    key: const Key('groupCount'),
+                    value: groupCount,
+                    items: [
+                      const DropdownMenuItem(value: 0, child: Text('Nach Größe')),
+                      for (var i = 2; i <= (n ~/ 2).clamp(2, 8); i++) DropdownMenuItem(value: i, child: Text('$i')),
+                    ],
+                    onChanged: (v) => set(() => groupCount = v ?? 0),
+                  ),
+                ),
+                if (groupCount == 0) _OptionRow(
+                  label: 'Gruppengröße',
+                  child: DropdownButton<int>(
                     key: const Key('groupSize'),
                     value: groupSize,
                     items: [
@@ -922,9 +1017,9 @@ class _DrawControls extends StatelessWidget {
                     onChanged: (v) => set(() => groupSize = v ?? 4),
                   ),
                 ),
-                ListTile(
-                  title: const Text('Qualifikanten je Gruppe'),
-                  trailing: DropdownButton<int>(
+                _OptionRow(
+                  label: 'Qualifikanten je Gruppe',
+                  child: DropdownButton<int>(
                     key: const Key('advance'),
                     value: advance,
                     items: [
@@ -934,15 +1029,26 @@ class _DrawControls extends StatelessWidget {
                     onChanged: (v) => set(() => advance = v ?? 2),
                   ),
                 ),
-                Text(
-                    '→ ${groupSize == 0 ? 1 : ((n + groupSize - 1) ~/ groupSize)} Gruppe(n)'
-                    '${advance == 0 ? ' · alle kommen weiter: K.-o.-Baum nach Tabelle gesetzt (1. gegen Letzten, 2. gegen Vorletzten …)' : ''}',
-                    style: TextStyle(color: AppColors.textDim)),
+                Builder(builder: (_) {
+                  final gc = groupCount > 0 ? groupCount : (groupSize == 0 ? 1 : ((n + groupSize - 1) ~/ groupSize));
+                  final boardInfo = gc > 1 && t.boards.isNotEmpty
+                      ? '\n' + [
+                          for (var g = 0; g < gc && g < 8; g++)
+                            'Gruppe ${String.fromCharCode(65 + g)} → ${BoardScheduler.boardIndicesForGroup(g, gc, t.boards.length).map((i) => t.boards[i].name).join(', ')}'
+                        ].join('\n')
+                      : '';
+                  return Text(
+                      '→ $gc Gruppe(n)'
+                      '${advance == 0 ? ' · alle kommen weiter: K.-o.-Baum nach Tabelle gesetzt (1. gegen Letzten, 2. gegen Vorletzten …)' : ''}'
+                      '$boardInfo',
+                      key: const Key('groupBoardInfo'),
+                      style: TextStyle(color: AppColors.textDim));
+                }),
               ],
               if (t.format == TournamentFormat.swiss)
-                ListTile(
-                  title: const Text('Runden'),
-                  trailing: DropdownButton<int>(
+                _OptionRow(
+                  label: 'Runden',
+                  child: DropdownButton<int>(
                     value: swissRounds,
                     items: [
                       const DropdownMenuItem(value: 0, child: Text('Automatisch')),
@@ -965,7 +1071,8 @@ class _DrawControls extends StatelessWidget {
                   ctx,
                   PlanOptions(
                     useSeeds: useSeeds,
-                    groupSize: groupSize,
+                    groupCount: groupCount > 0 ? groupCount : null,
+                    groupSize: groupCount > 0 ? null : groupSize,
                     advancePerGroup: advance,
                     swissRounds: swissRounds == 0 ? null : swissRounds,
                   )),
@@ -1180,7 +1287,16 @@ class _Schedule extends StatelessWidget {
           ],
           if (plan.bracket == null || plan.format.hasGroupStage) ...[
             if (plan.bracket != null) const Divider(height: 32),
-            _FixtureList(plan: plan, running: running, onTap: canStart || running.isNotEmpty ? open : null, me: user.playerId),
+            _FixtureList(
+              plan: plan,
+              running: running,
+              onTap: canStart || running.isNotEmpty ? open : null,
+              me: user.playerId,
+              boardLabel: (g) {
+                final b = t.boardsForGroup(g);
+                return b.isEmpty ? null : b.map((x) => x.name).join(', ');
+              },
+            ),
           ],
         ]);
       },
@@ -1193,8 +1309,10 @@ class _Schedule extends StatelessWidget {
     final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final suggestions = await svc.suggestAssignments(t);
+    final allowed = t.allowedBoardIdsFor(pm.id);
     String? boardId = suggestions.where((a) => a.matchId == pm.id).firstOrNull?.boardId ??
-        t.boards.where((b) => b.currentMatchId == null).firstOrNull?.id;
+        t.boards.where((b) => b.currentMatchId == null && (allowed == null || allowed.contains(b.id))).firstOrNull?.id ??
+        (allowed == null ? null : t.boards.where((b) => b.currentMatchId == null).firstOrNull?.id);
     var starter = 0;
     if (!context.mounted) return;
     final go = await showDialog<bool>(
@@ -1253,20 +1371,53 @@ class _FixtureList extends StatelessWidget {
   final Map<String, MatchRecord> running;
   final void Function(String planMatchId)? onTap;
   final String? me;
-  const _FixtureList({required this.plan, required this.running, required this.onTap, required this.me});
+
+  /// Board(s) einer Gruppe für die Überschrift, `null` = keins.
+  final String? Function(int group)? boardLabel;
+  const _FixtureList({required this.plan, required this.running, required this.onTap, required this.me, this.boardLabel});
 
   @override
   Widget build(BuildContext context) {
-    final rounds = plan.fixtures.map((f) => f.round).toSet().toList()..sort();
     final playableIds = {for (final p in plan.playable) p.id};
+    if (plan.hasMultipleGroups) {
+      // Jede Gruppe als eigener Block mit ihrem Board.
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var gi = 0; gi < plan.groups.length; gi++) ...[
+          Padding(
+            padding: EdgeInsets.only(top: gi == 0 ? 0 : 16, bottom: 4),
+            child: Row(children: [
+              Expanded(
+                child: Text('Gruppe ${plan.groups[gi].name}',
+                    key: Key('scheduleGroup$gi'), style: Theme.of(context).textTheme.titleLarge),
+              ),
+              if (boardLabel?.call(gi) case final b?)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.adjust, size: 16, color: AppColors.accent),
+                  const SizedBox(width: 4),
+                  Text(b, style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700)),
+                ]),
+            ]),
+          ),
+          ..._rounds(context, plan.fixtures.where((f) => f.group == gi).toList(), playableIds),
+        ],
+      ]);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: _rounds(context, plan.fixtures, playableIds),
+    );
+  }
+
+  List<Widget> _rounds(BuildContext context, List<Fixture> fixtures, Set<String> playableIds) {
+    final rounds = fixtures.map((f) => f.round).toSet().toList()..sort();
     final names = plan.names;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return [
       for (final r in rounds) ...[
         Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 6),
           child: Text('Runde $r', style: Theme.of(context).textTheme.titleSmall),
         ),
-        for (final f in plan.fixtures.where((f) => f.round == r))
+        for (final f in fixtures.where((f) => f.round == r))
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: GlassCard(
@@ -1280,7 +1431,7 @@ class _FixtureList extends StatelessWidget {
                             ? Icons.fiber_manual_record
                             : Icons.schedule,
                     color: f.isPlayed ? AppColors.accent : running.containsKey(f.id) ? AppColors.danger : AppColors.textDim),
-                title: Text('${f.group != null && plan.format == TournamentFormat.groupsKnockout ? '[${plan.groups[f.group!].name}] ' : ''}${names[f.homeId]}  –  ${names[f.awayId]}',
+                title: Text('${names[f.homeId]}  –  ${names[f.awayId]}',
                     style: TextStyle(fontWeight: (f.homeId == me || f.awayId == me) ? FontWeight.w800 : FontWeight.w500)),
                 trailing: f.isPlayed
                     ? Text('${f.homeLegs ?? '-'} : ${f.awayLegs ?? '-'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))
@@ -1292,7 +1443,7 @@ class _FixtureList extends StatelessWidget {
             ),
           ),
       ],
-    ]);
+    ];
   }
 }
 
@@ -1382,4 +1533,21 @@ class _MatchesTab extends StatelessWidget {
       },
     );
   }
+}
+
+/// Kompakte Einstellungszeile für Dialoge (Text links, Auswahl rechts).
+class _OptionRow extends StatelessWidget {
+  final String label;
+  final Widget child;
+  const _OptionRow({required this.label, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          Expanded(child: Text(label)),
+          const SizedBox(width: 12),
+          child,
+        ]),
+      );
 }

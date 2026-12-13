@@ -222,6 +222,17 @@ class TournamentPlan {
   bool isGroupMatch(String matchId) =>
       format.hasGroupStage && fixtures.any((f) => f.id == matchId && f.group != null);
 
+  /// Gruppen-Index der Begegnung [matchId] (nur Gruppenphase), sonst `null`.
+  int? groupOfMatch(String matchId) {
+    for (final f in fixtures) {
+      if (f.id == matchId) return format.hasGroupStage ? f.group : null;
+    }
+    return null;
+  }
+
+  /// Mehr als eine Gruppe: Gruppen bekommen eigene Boards.
+  bool get hasMultipleGroups => format.hasGroupStage && groups.length > 1;
+
   bool get hasResults =>
       (bracket?.matches.any((m) => m.winnerId != null && !m.isBye) ?? false) ||
       fixtures.any((f) => f.isPlayed);

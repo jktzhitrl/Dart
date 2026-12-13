@@ -20,7 +20,11 @@ class PendingMatch {
   final String id;
   final int round;
   final List<String> playerIds;
-  const PendingMatch(this.id, this.round, this.playerIds);
+
+  /// Boards, auf denen die Begegnung gespielt werden darf (z. B. das Board der
+  /// eigenen Gruppe). `null` = jedes Board.
+  final Set<String>? allowedBoardIds;
+  const PendingMatch(this.id, this.round, this.playerIds, {this.allowedBoardIds});
 
   factory PendingMatch.fromFixture(Fixture f) => PendingMatch(f.id, f.round, f.playerIds);
 }
@@ -55,11 +59,25 @@ class BoardScheduler {
         return last == null || t.difference(last) >= minRest;
       });
       if (!rested) continue;
-      final board = free.removeAt(0);
+      final idx = m.allowedBoardIds == null
+          ? 0
+          : free.indexWhere((b) => m.allowedBoardIds!.contains(b.id));
+      if (idx < 0) continue;
+      final board = free.removeAt(idx);
       out.add(BoardAssignment(m.id, board.id));
       busy.addAll(m.playerIds);
     }
     return out;
+  }
+
+  /// Board-Indizes (0-basiert), die zu Gruppe [group] gehören: Board j gehört
+  /// zu Gruppe j % [groupCount]. Gruppe 1 spielt also an Board 1, Gruppe 2 an
+  /// Board 2 usw.; überzählige Boards werden reihum verteilt. Bei weniger
+  /// Boards als Gruppen teilen sich Gruppen ein Board.
+  static List<int> boardIndicesForGroup(int group, int groupCount, int boardCount) {
+    if (boardCount <= 0 || groupCount <= 0) return const [];
+    if (boardCount < groupCount) return [group % boardCount];
+    return [for (var j = 0; j < boardCount; j++) if (j % groupCount == group) j];
   }
 
   /// Spieler, die noch in der Ruhepause sind (für die Anzeige "Pause bis ...").

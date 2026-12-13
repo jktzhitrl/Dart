@@ -3,6 +3,7 @@ import '../core/games/around_the_clock.dart';
 import '../core/games/cricket.dart';
 import '../core/models/dart_throw.dart';
 import '../core/models/rules.dart';
+import '../core/tournament/board_scheduler.dart';
 import '../core/tournament/participant.dart';
 import '../core/tournament/tournament_plan.dart';
 import '../core/x01/x01_match.dart';
@@ -197,6 +198,23 @@ class TournamentRecord {
   /// gesetzt – das eigene Format ([groupFormat]), sonst [rules].
   X01Rules rulesFor({required bool groupPhase}) =>
       groupPhase && groupFormat != null ? rules.copyWith(format: groupFormat) : rules;
+
+  /// Boards der Gruppe [group] (Gruppe 1 → Board 1, Gruppe 2 → Board 2, ...).
+  List<BoardInfo> boardsForGroup(int group) {
+    final p = plan;
+    if (p == null || !p.hasMultipleGroups) return const [];
+    return [
+      for (final i in BoardScheduler.boardIndicesForGroup(group, p.groups.length, boards.length)) boards[i]
+    ];
+  }
+
+  /// Erlaubte Boards für eine Begegnung: bei mehreren Gruppen nur die Boards
+  /// der eigenen Gruppe, sonst `null` (alle).
+  Set<String>? allowedBoardIdsFor(String planMatchId) {
+    final g = plan?.groupOfMatch(planMatchId);
+    if (g == null || !(plan?.hasMultipleGroups ?? false) || boards.isEmpty) return null;
+    return boardsForGroup(g).map((b) => b.id).toSet();
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
