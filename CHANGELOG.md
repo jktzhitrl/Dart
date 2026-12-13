@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Legs-Auswahl verständlicher: „First to 4 (Best of 7)“ statt nur „Best of 7“; im Feld kurz „First to 4“. Neuer Test spielt den kompletten Ablauf Liga (genau 3 Legs) → Setzung 1. gegen Letzten → K.-o. bis zum Finale durch.
+
 - Gruppen mit eigenem Board: Bei mehreren Gruppen zeigt die Übersicht jede Gruppe mit ihren Spielern und ihrem Board (Gruppe A → Board 1, Gruppe B → Board 2 …). Der Spielplan ist nach Gruppen getrennt, die Board-Zuweisung legt Gruppenspiele nur auf das Board der eigenen Gruppe. Im Auslosungsdialog lässt sich die Anzahl der Gruppen direkt wählen.
 
 - Turnierbaum-Vorschau im Spielplan bei Gruppen- und Liga-Turnieren (Platzhalter bis zum Ende der Gruppenphase).

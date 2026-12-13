@@ -112,10 +112,14 @@ class RulesEditor extends StatelessWidget {
                 key: const Key('bestOf'),
                 value: _bestOfOptions.contains(bestOf) ? bestOf : null,
                 decoration: InputDecoration(
-                    labelText: legsLabel ?? (rules.format.usesSets ? 'Legs je Satz (Best of)' : 'Legs (Best of)')),
+                    labelText: legsLabel ?? (rules.format.usesSets ? 'Legs je Satz' : 'Legs')),
+                selectedItemBuilder: (_) => [
+                  for (final n in _bestOfOptions)
+                    Text(n <= 1 ? '1 Leg' : 'First to ${n ~/ 2 + 1}', overflow: TextOverflow.ellipsis),
+                ],
                 items: [
                   for (final n in _bestOfOptions)
-                    DropdownMenuItem(value: n, child: Text('Best of $n')),
+                    DropdownMenuItem(value: n, child: Text(bestOfLabel(n))),
                 ],
                 onChanged: (v) => onRules(rules.copyWith(
                     format: MatchFormat(
@@ -156,6 +160,9 @@ class RulesEditor extends StatelessWidget {
   }
 }
 
+/// Beschriftung für "Best of N": z. B. "First to 4 (Best of 7)".
+String bestOfLabel(int n) => n <= 1 ? 'Best of 1 (1 Leg)' : 'First to ${n ~/ 2 + 1} (Best of $n)';
+
 /// Auswahl "Best of N Legs" für die Gruppenphase; `null` = wie die K.-o.-Phase.
 class GroupLegsPicker extends StatelessWidget {
   final MatchFormat? value;
@@ -187,7 +194,7 @@ class GroupLegsPicker extends StatelessWidget {
       decoration: const InputDecoration(labelText: 'Legs in der Gruppenphase'),
       items: [
         const DropdownMenuItem(value: 0, child: Text('Wie in der K.-o.-Phase')),
-        for (final n in bestOfOptions) DropdownMenuItem(value: n, child: Text('Best of $n')),
+        for (final n in bestOfOptions) DropdownMenuItem(value: n, child: Text(bestOfLabel(n))),
         for (final n in fixedOptions)
           DropdownMenuItem(value: -n, child: Text('Immer $n Legs spielen (Sieger nach Legs)')),
       ],

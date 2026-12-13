@@ -329,7 +329,7 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
           allowTraining: false,
           gameType: _game,
           rules: _rules,
-          legsLabel: _format.hasGroupStage ? 'Legs in der K.-o.-Phase (Best of)' : null,
+          legsLabel: _format.hasGroupStage ? 'Legs K.-o.-Phase' : null,
           onGameType: (g) => setState(() => _game = g),
           onRules: (r) => setState(() => _rules = r),
         ),
@@ -937,7 +937,7 @@ class _DrawControls extends StatelessWidget {
                 decoration: InputDecoration(
                     labelText: groups ? 'Legs in der K.-o.-Phase (Best of)' : 'Legs (Best of)'),
                 items: [
-                  for (final n in [1, 3, 5, 7, 9, 11]) DropdownMenuItem(value: n, child: Text('Best of $n')),
+                  for (final n in [1, 3, 5, 7, 9, 11]) DropdownMenuItem(value: n, child: Text(bestOfLabel(n))),
                 ],
                 onChanged: (v) => set(() => main = MatchFormat(
                     legsToWinSet: (v ?? 3) ~/ 2 + 1, setsToWin: main.setsToWin)),
