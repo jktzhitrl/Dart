@@ -75,7 +75,7 @@ ThemeData buildTheme() {
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.isGlass ? Colors.transparent : AppColors.background,
-    canvasColor: AppColors.isGlass ? Colors.transparent : null,
+    canvasColor: AppColors.isGlass ? AppColors.overlaySurface : null,
     cardTheme: CardThemeData(
       color: AppColors.surface,
       elevation: 0,
