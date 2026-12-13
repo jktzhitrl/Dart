@@ -13,6 +13,7 @@ import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../data/services.dart';
 import '../theme.dart';
+import '../../core/tournament/bracket_preview.dart';
 import '../widgets/bracket_view.dart';
 import '../widgets/standings_table.dart';
 import '../widgets/tournament_export_button.dart';
@@ -1161,6 +1162,22 @@ class _Schedule extends StatelessWidget {
               runningMatchIds: running.keys.toSet(),
               onTapMatch: (m) => open(m.id),
             ),
+          if (plan.bracket == null && BracketPreview.of(plan) != null) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('Turnierbaum (Vorschau)', style: Theme.of(context).textTheme.titleLarge),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'So geht es nach der ${plan.format == TournamentFormat.leagueKnockout ? 'Liga' : 'Gruppenphase'} im K.-o.-Baum weiter. '
+                'Die Spieler werden nach den Tabellen eingesetzt.',
+                style: TextStyle(color: AppColors.textDim),
+              ),
+            ),
+            BracketView(bracket: BracketPreview.of(plan)!.bracket, names: BracketPreview.of(plan)!.names),
+            const Divider(height: 32),
+          ],
           if (plan.bracket == null || plan.format.hasGroupStage) ...[
             if (plan.bracket != null) const Divider(height: 32),
             _FixtureList(plan: plan, running: running, onTap: canStart || running.isNotEmpty ? open : null, me: user.playerId),

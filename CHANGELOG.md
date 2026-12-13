@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Turnierbaum-Vorschau im Spielplan bei Gruppen- und Liga-Turnieren (Platzhalter bis zum Ende der Gruppenphase).
+- Dropdown-Menüs im Glas-Look sind jetzt deckend.
+
 * **Neuer Turniermodus „Liga + K.-o. (alle kommen weiter)“:** Jeder spielt gegen jeden (Standard: immer 3 Legs pro
   Spiel, Sieger nach Legs; Wertung nach Punkten, dann Leg-Differenz). Danach kommen alle weiter, und der
   K.-o.-Baum wird automatisch nach der Tabelle gesetzt – der Erste spielt gegen den Letzten, der Zweite gegen
