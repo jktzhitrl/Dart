@@ -17,6 +17,7 @@ import 'ui/screens/tournament_screens.dart';
 import 'ui/widgets/board_call.dart';
 import 'ui/app_settings.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/club.dart';
 import 'ui/widgets/glass.dart';
 
 class DartsApp extends StatefulWidget {
@@ -71,8 +72,8 @@ class _DartsAppState extends State<DartsApp> with WidgetsBindingObserver {
     final services = widget.services;
     final brightness = resolveBrightness(
         _settings.themeMode, WidgetsBinding.instance.platformDispatcher.platformBrightness);
-    AppColors.apply(_settings.palette, brightness, glass: _settings.glass);
-    final look = '${_settings.palette.name}/${brightness.name}/${_settings.glass}';
+    AppColors.apply(_settings.palette, brightness, glass: _settings.glass, club: _settings.club);
+    final look = '${_settings.palette.name}/${brightness.name}/${_settings.style.name}';
     if (_appliedLook != look) {
       final first = _appliedLook.isEmpty;
       _appliedLook = look;
@@ -88,7 +89,7 @@ class _DartsAppState extends State<DartsApp> with WidgetsBindingObserver {
         Provider<TournamentService>.value(value: services.tournaments),
       ],
       child: MaterialApp(
-        title: 'Darts Tournament Manager Pro',
+        title: 'HSG Wolfen 2000 · Darts',
         navigatorKey: _navigator,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
@@ -105,6 +106,7 @@ class _DartsAppState extends State<DartsApp> with WidgetsBindingObserver {
               child: Stack(
                 children: [
                   if (AppColors.isGlass) const Positioned.fill(child: GlassBackground()),
+                  if (AppColors.isClub) const Positioned.fill(child: ClubBackground()),
                   child!,
                   if (playerId != null && user!.role != Role.spectator)
                     BoardCall(

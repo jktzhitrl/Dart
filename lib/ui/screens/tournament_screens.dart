@@ -27,6 +27,7 @@ import 'result_correction.dart';
 import 'new_match_screen.dart';
 import 'scoring_screen.dart';
 import '../widgets/glass.dart';
+import 'director_screen.dart';
 import '../widgets/test_tools.dart';
 
 const String _baseUrl = String.fromEnvironment('APP_BASE_URL');
@@ -507,6 +508,14 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
               actions: [
                 if (widget.onSignIn != null)
                   TextButton(onPressed: widget.onSignIn, child: const Text('Anmelden')),
+                if (can(_role, Permission.confirmResult) && t.plan != null)
+                  IconButton(
+                    key: const Key('directorButton'),
+                    tooltip: 'Turnierleitung',
+                    icon: const Icon(Icons.space_dashboard_outlined),
+                    onPressed: () => Navigator.push(context,
+                        MaterialPageRoute<void>(builder: (_) => DirectorScreen(tournamentId: t.id))),
+                  ),
                 if (context.watch<AppUser>().role == Role.admin)
                   IconButton(
                     tooltip: 'Turnier in den Papierkorb',
@@ -654,6 +663,16 @@ class _Overview extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 12),
+      if (t.published && can(role, Permission.confirmResult)) ...[
+        FilledButton.icon(
+          key: const Key('openDirector'),
+          onPressed: () => Navigator.push(
+              context, MaterialPageRoute<void>(builder: (_) => DirectorScreen(tournamentId: t.id))),
+          icon: const Icon(Icons.space_dashboard_outlined),
+          label: const Text('Turnierleitung öffnen'),
+        ),
+        const SizedBox(height: 12),
+      ],
       SimulatorCard(t: t, role: role),
       if (t.status == TournamentStatus.registration && onSignIn != null)
         t.guestSignupOpen
@@ -1434,7 +1453,7 @@ class _Schedule extends StatelessWidget {
             return;
           }
           if (pm == null || !canStart) return;
-          await _startDialog(context, t, pm);
+          await showStartMatchDialog(context, t, pm);
         }
 
         return ListView(padding: const EdgeInsets.all(16), children: [
@@ -1479,67 +1498,70 @@ class _Schedule extends StatelessWidget {
       },
     );
   }
+}
 
-  Future<void> _startDialog(BuildContext context, TournamentRecord t, PlanMatch pm) async {
-    final svc = context.read<TournamentService>();
-    final user = context.read<AppUser>();
-    final nav = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final suggestions = await svc.suggestAssignments(t);
-    final allowed = t.allowedBoardIdsFor(pm.id);
-    String? boardId = suggestions.where((a) => a.matchId == pm.id).firstOrNull?.boardId ??
-        t.boards.where((b) => b.currentMatchId == null && (allowed == null || allowed.contains(b.id))).firstOrNull?.id ??
-        (allowed == null ? null : t.boards.where((b) => b.currentMatchId == null).firstOrNull?.id);
-    var starter = 0;
-    if (!context.mounted) return;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => AlertDialog(
-          title: Text(pm.label),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${t.plan!.names[pm.aId]}  –  ${t.plan!.names[pm.bId]}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String?>(
-              isExpanded: true,
-              value: boardId,
-              decoration: const InputDecoration(labelText: 'Dartboard'),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('Kein Board')),
-                for (final b in t.boards)
-                  DropdownMenuItem(
-                      value: b.id,
-                      enabled: b.currentMatchId == null,
-                      child: Text('${b.name}${b.currentMatchId != null ? ' (belegt)' : ''}')),
-              ],
-              onChanged: (v) => set(() => boardId = v),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              isExpanded: true,
-              value: starter,
-              decoration: const InputDecoration(labelText: 'Anwurf'),
-              items: [
-                DropdownMenuItem(value: 0, child: Text(t.plan!.names[pm.aId] ?? '')),
-                DropdownMenuItem(value: 1, child: Text(t.plan!.names[pm.bId] ?? '')),
-              ],
-              onChanged: (v) => set(() => starter = v ?? 0),
-            ),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abbrechen')),
-            FilledButton(key: const Key('startConfirm'), onPressed: () => Navigator.pop(ctx, true), child: const Text('Starten')),
-          ],
-        ),
+/// Dialog zum Starten einer Begegnung (Board und Anwurf wählen). Öffnet danach
+/// die Eingabe, außer [openScoring] ist false.
+Future<void> showStartMatchDialog(BuildContext context, TournamentRecord t, PlanMatch pm,
+    {String? preferredBoardId, bool openScoring = true}) async {
+  final svc = context.read<TournamentService>();
+  final user = context.read<AppUser>();
+  final nav = Navigator.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final suggestions = await svc.suggestAssignments(t);
+  final allowed = t.allowedBoardIdsFor(pm.id);
+  String? boardId = preferredBoardId ?? suggestions.where((a) => a.matchId == pm.id).firstOrNull?.boardId ??
+      t.boards.where((b) => b.currentMatchId == null && (allowed == null || allowed.contains(b.id))).firstOrNull?.id ??
+      (allowed == null ? null : t.boards.where((b) => b.currentMatchId == null).firstOrNull?.id);
+  var starter = 0;
+  if (!context.mounted) return;
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: Text(pm.label),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${t.plan!.names[pm.aId]}  –  ${t.plan!.names[pm.bId]}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String?>(
+            isExpanded: true,
+            value: boardId,
+            decoration: const InputDecoration(labelText: 'Dartboard'),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Kein Board')),
+              for (final b in t.boards)
+                DropdownMenuItem(
+                    value: b.id,
+                    enabled: b.currentMatchId == null,
+                    child: Text('${b.name}${b.currentMatchId != null ? ' (belegt)' : ''}')),
+            ],
+            onChanged: (v) => set(() => boardId = v),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            isExpanded: true,
+            value: starter,
+            decoration: const InputDecoration(labelText: 'Anwurf'),
+            items: [
+              DropdownMenuItem(value: 0, child: Text(t.plan!.names[pm.aId] ?? '')),
+              DropdownMenuItem(value: 1, child: Text(t.plan!.names[pm.bId] ?? '')),
+            ],
+            onChanged: (v) => set(() => starter = v ?? 0),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abbrechen')),
+          FilledButton(key: const Key('startConfirm'), onPressed: () => Navigator.pop(ctx, true), child: const Text('Starten')),
+        ],
       ),
-    );
-    if (go != true) return;
-    try {
-      final m = await svc.startMatch(user, t, pm, boardId: boardId, firstStarter: starter);
-      nav.push(MaterialPageRoute(builder: (_) => ScoringScreen(matchId: m.id)));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
-    }
+    ),
+  );
+  if (go != true) return;
+  try {
+    final m = await svc.startMatch(user, t, pm, boardId: boardId, firstStarter: starter);
+    if (openScoring) nav.push(MaterialPageRoute(builder: (_) => ScoringScreen(matchId: m.id)));
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text('$e')));
   }
 }
 

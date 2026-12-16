@@ -1,5 +1,6 @@
 import 'package:darts_tournament_manager/ui/app_settings.dart';
 import 'package:darts_tournament_manager/ui/theme.dart';
+import 'package:darts_tournament_manager/ui/widgets/club.dart';
 import 'package:darts_tournament_manager/ui/widgets/glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,29 +71,49 @@ void main() {
     });
   });
 
-  group('Glas als Standard', () {
-    test('Gerät ohne gespeicherte Auswahl startet im Glas-Stil', () async {
-      expect(AppSettings.defaultGlass, isTrue);
+  group('Vereinsdesign als Standard', () {
+    test('Gerät ohne gespeicherte Auswahl startet im Vereinsdesign', () async {
+      expect(AppSettings.defaultStyle, AppStyle.club);
       AppSettings.resetToDefaults();
       SharedPreferences.setMockInitialValues({});
+      await AppSettings.instance.load();
+      expect(AppSettings.instance.club, isTrue);
+      expect(AppSettings.instance.glass, isFalse);
+    });
+
+    test('alte Glas-Auswahl wechselt ins Vereinsdesign, neue Auswahl bleibt erhalten', () async {
+      SharedPreferences.setMockInitialValues({'ui_glass': true});
+      AppSettings.resetToDefaults();
+      await AppSettings.instance.load();
+      expect(AppSettings.instance.club, isTrue);
+      SharedPreferences.setMockInitialValues({'ui_style': 'glass'});
+      AppSettings.resetToDefaults();
       await AppSettings.instance.load();
       expect(AppSettings.instance.glass, isTrue);
     });
 
-    test('eine bewusst gewählte Auswahl "Standard" bleibt erhalten', () async {
-      SharedPreferences.setMockInitialValues({'ui_glass': false});
-      AppSettings.resetToDefaults();
-      await AppSettings.instance.load();
-      expect(AppSettings.instance.glass, isFalse);
+    test('Vereinsfarben: Navy/Gelb, gut lesbar, Oswald für Überschriften', () {
+      for (final b in Brightness.values) {
+        AppColors.apply(AppPalette.green, b, club: true, glass: true);
+        expect(AppColors.isGlass, isFalse);
+        final t = buildTheme();
+        expect(t.appBarTheme.backgroundColor, AppColors.navy);
+        expect(t.textTheme.titleLarge?.fontFamily, 'Oswald');
+        expect(contrast(AppColors.text, AppColors.surface), greaterThan(7), reason: '$b text');
+        expect(contrast(AppColors.textDim, AppColors.surface), greaterThan(4.5), reason: '$b dim');
+        expect(contrast(AppColors.onAccent, AppColors.accent), greaterThan(4.5), reason: '$b accent');
+      }
+      AppColors.apply(AppPalette.green, Brightness.dark);
     });
 
-    testWidgets('App startet ohne Speicher im Glas-Stil mit Hintergrund', (t) async {
+    testWidgets('App startet ohne Speicher im Vereinsdesign mit Wappen', (t) async {
       AppSettings.resetToDefaults();
       await flow.startApp(t, size: const Size(390, 844));
-      expect(AppColors.isGlass, isTrue);
-      expect(find.byType(GlassBackground), findsOneWidget);
+      expect(AppColors.isClub, isTrue);
+      expect(find.byType(ClubBackground), findsOneWidget);
+      expect(find.byType(ClubLogo), findsWidgets);
       await flow.login(t, 'Alice');
-      expect(find.byType(BackdropFilter), findsWidgets);
+      expect(find.byType(ClubBrand), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   });

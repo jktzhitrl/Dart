@@ -6,6 +6,7 @@ import '../../bootstrap.dart';
 import '../../core/auth/permissions.dart';
 import '../../data/auth_service.dart';
 import '../theme.dart';
+import '../widgets/club.dart';
 
 String roleLabel(Role r) => switch (r) {
       Role.admin => 'Administrator',
@@ -66,12 +67,22 @@ class _LoginScreenState extends State<LoginScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(Icons.track_changes, size: 72, color: AppColors.accent),
-                const SizedBox(height: 12),
-                Text('Darts Tournament Manager Pro',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
+                if (AppColors.isClub) ...[
+                  const Center(child: ClubLogo(size: 128)),
+                  const SizedBox(height: 14),
+                  Text('HSG WOLFEN 2000',
+                      textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineLarge),
+                  const SizedBox(height: 8),
+                  const Center(child: ClubKicker('Darts-Turniere')),
+                  const SizedBox(height: 14),
+                ] else ...[
+                  Icon(Icons.track_changes, size: 72, color: AppColors.accent),
+                  const SizedBox(height: 12),
+                  Text('Darts Tournament Manager Pro',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                ],
                 Text(
                   services.isRemote ? 'Live-Synchronisierung über Firebase' : 'Demo-Modus (lokale Daten, ohne Server)',
                   textAlign: TextAlign.center,

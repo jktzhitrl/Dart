@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Neues Design im Stil der HSG Wolfen 2000 (Standard für alle Geräte): Navy und Gelb wie auf der Vereinswebseite, Überschriften in Oswald, Text in Inter, Wappen auf Anmeldung und Dashboard, Kopfzeilen mit gelber Linie, Abschnittsüberschriften mit gelbem Balken. App-Name und Symbol (Startbildschirm/Favicon) mit Wappen. Unter Einstellungen → Darstellung → Stil lassen sich weiterhin „Standard“ und „Glas“ wählen.
+- Turnierleitung (eigene Seite, für Admins und Turnierleitung): Kennzahlen (laufen, zu prüfen, warten, fertig, freie Boards), Ergebnisse bestätigen (einzeln oder alle), alle Boards mit Live-Restpunkten und Legs, Spiel an freiem Board starten, Warteschlange der nächsten Begegnungen mit Hinweis, wer gerade spielt. Erreichbar über Dashboard → „Turnierleitung“, im Turnier über „Turnierleitung öffnen“ oder das Symbol oben rechts. Auf Tablet/PC zweispaltig.
+
 - Testturnier zum Ausprobieren: Turniere → ⋮ → „Testturnier anlegen“ (Admin). Legt ein öffentliches Turnier mit 6–32 Testspielern, wählbarem Modus und 1–6 Boards an und startet die ersten Spiele. Im Tab „Spiele“ spielt die Simulation alle Partien Aufnahme für Aufnahme (Langsam/Normal/Schnell) und bestätigt die Ergebnisse. Gibt man an einem Board selbst ein, übernimmt man dieses Spiel.
 - Boards automatisch belegen (beim Anlegen standardmäßig an, in der Dartboards-Karte umschaltbar): Nach jedem bestätigten Ergebnis startet am frei gewordenen Board sofort das nächste Spiel (bei Gruppen nur Spiele der eigenen Gruppe), die Tablets schalten automatisch um. Button „Freie Boards jetzt belegen“.
 - Papierkorb und Testturnier liegen in der Turnierliste im ⋮-Menü.

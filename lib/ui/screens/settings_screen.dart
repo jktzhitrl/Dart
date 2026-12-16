@@ -138,7 +138,7 @@ class SettingsScreen extends StatelessWidget {
         ),
       ],
       const SizedBox(height: 24),
-      Text('Darts Tournament Manager Pro · Version 0.1.0',
+      Text('HSG Wolfen 2000 · Darts – Darts Tournament Manager Pro · Version 0.2.0',
           textAlign: TextAlign.center, style: TextStyle(color: AppColors.textDim)),
     ]);
   }
@@ -205,21 +205,22 @@ class AppearanceCard extends StatelessWidget {
               Text('Stil', style: TextStyle(color: AppColors.textDim)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                ChoiceChip(
-                  key: const Key('style-standard'),
-                  avatar: const Icon(Icons.dashboard_outlined, size: 18),
-                  label: const Text('Standard'),
-                  selected: !st.glass,
-                  onSelected: (_) => st.setGlass(false),
-                ),
-                ChoiceChip(
-                  key: const Key('style-glass'),
-                  avatar: const Icon(Icons.blur_on, size: 18),
-                  label: const Text('Glas'),
-                  selected: st.glass,
-                  onSelected: (_) => st.setGlass(true),
-                ),
+                for (final style in AppStyle.values)
+                  ChoiceChip(
+                    key: Key('style-${style.name}'),
+                    avatar: Icon(style.icon, size: 18),
+                    label: Text(style == AppStyle.club ? 'Verein (HSG)' : style.label),
+                    selected: st.style == style,
+                    onSelected: (_) => st.setStyle(style),
+                  ),
               ]),
+              if (st.club)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('Im Vereinsdesign gelten die Farben der HSG Wolfen 2000 (Navy/Gelb); '
+                      'das Farbthema wirkt nur bei „Standard“ und „Glas“.',
+                      style: TextStyle(color: AppColors.textDim, fontSize: 12)),
+                ),
               const SizedBox(height: 16),
               Text('Helligkeit', style: TextStyle(color: AppColors.textDim)),
               const SizedBox(height: 8),
