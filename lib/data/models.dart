@@ -144,6 +144,13 @@ class TournamentRecord {
   /// Teilnehmer-IDs, die sich als Gast eingetragen haben (`guest_<uid>`).
   final List<String> guestIds;
 
+  /// Freie Boards automatisch mit der nächsten Begegnung belegen
+  /// (bei Veröffentlichung und nach jedem bestätigten Ergebnis).
+  final bool autoBoards;
+
+  /// Testturnier: Spiele können simuliert werden.
+  final bool isTest;
+
   const TournamentRecord({
     required this.id,
     required this.name,
@@ -164,6 +171,8 @@ class TournamentRecord {
     this.version = 0,
     this.openSignup = false,
     this.guestIds = const [],
+    this.autoBoards = false,
+    this.isTest = false,
   });
 
   TournamentRecord copyWith({
@@ -183,6 +192,7 @@ class TournamentRecord {
     bool restore = false,
     bool? openSignup,
     List<String>? guestIds,
+    bool? autoBoards,
   }) =>
       TournamentRecord(
         id: id,
@@ -204,6 +214,8 @@ class TournamentRecord {
         trash: restore ? null : (trash ?? this.trash),
         openSignup: openSignup ?? this.openSignup,
         guestIds: guestIds ?? this.guestIds,
+        autoBoards: autoBoards ?? this.autoBoards,
+        isTest: isTest,
       );
 
   /// Gast-ID der anonymen Sitzung [uid].
@@ -254,6 +266,8 @@ class TournamentRecord {
         'version': version,
         if (openSignup) 'openSignup': true,
         if (guestIds.isNotEmpty) 'guestIds': guestIds,
+        if (autoBoards) 'autoBoards': true,
+        if (isTest) 'isTest': true,
       };
 
   factory TournamentRecord.fromJson(Map<String, dynamic> j) => TournamentRecord(
@@ -288,6 +302,8 @@ class TournamentRecord {
         version: (j['version'] as num?)?.toInt() ?? 0,
         openSignup: j['openSignup'] as bool? ?? false,
         guestIds: [for (final g in (j['guestIds'] as List? ?? [])) g as String],
+        autoBoards: j['autoBoards'] as bool? ?? false,
+        isTest: j['isTest'] as bool? ?? false,
       );
 }
 

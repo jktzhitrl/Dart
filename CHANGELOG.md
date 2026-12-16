@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Testturnier zum Ausprobieren: Turniere → ⋮ → „Testturnier anlegen“ (Admin). Legt ein öffentliches Turnier mit 6–32 Testspielern, wählbarem Modus und 1–6 Boards an und startet die ersten Spiele. Im Tab „Spiele“ spielt die Simulation alle Partien Aufnahme für Aufnahme (Langsam/Normal/Schnell) und bestätigt die Ergebnisse. Gibt man an einem Board selbst ein, übernimmt man dieses Spiel.
+- Boards automatisch belegen (beim Anlegen standardmäßig an, in der Dartboards-Karte umschaltbar): Nach jedem bestätigten Ergebnis startet am frei gewordenen Board sofort das nächste Spiel (bei Gruppen nur Spiele der eigenen Gruppe), die Tablets schalten automatisch um. Button „Freie Boards jetzt belegen“.
+- Papierkorb und Testturnier liegen in der Turnierliste im ⋮-Menü.
+
+- Liga + K.-o. in Gruppen: Beim Auslosen „Liga-Gruppen“ wählen (z. B. 2 Gruppen). In jeder Gruppe spielt jeder gegen jeden – jede Gruppe an ihrem eigenen Board –, danach kommen alle weiter und der K.-o.-Baum wird gruppenübergreifend nach Platz und Punkten gesetzt (Gruppensieger gegen Gruppenletzte).
+
 - Eintragen ohne Konto: Bei öffentlichen Turnieren kann die Leitung „Eintragen ohne Konto erlauben“ einschalten (beim Anlegen standardmäßig an). Spieler öffnen den Turnierlink/QR-Code, tippen „Ohne Konto eintragen“ und geben nur ihren Namen ein. Technisch: anonyme Firebase-Sitzung, Teilnehmer-ID `guest_<uid>`, pro Sitzung genau ein Eintrag; die Firestore-Regeln prüfen ID, Namenslänge (2–30), Anmeldephase und Freigabe. Gäste sind in der Teilnehmerliste markiert und können von der Leitung entfernt werden.
 - Legs-Auswahl verständlicher: „First to 4 (Best of 7)“ statt nur „Best of 7“; im Feld kurz „First to 4“. Neuer Test spielt den kompletten Ablauf Liga (genau 3 Legs) → Setzung 1. gegen Letzten → K.-o. bis zum Finale durch.
 

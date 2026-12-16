@@ -72,4 +72,46 @@ void main() {
     expect(plan.isComplete, isTrue);
     expect(plan.championId, 'p1');
   });
+
+  test('Liga in 2 Gruppen: jeder gegen jeden in der Gruppe, alle weiter, Gruppensieger gegen Gruppenletzte', () {
+    final ps = [for (var i = 1; i <= 8; i++) Participant(id: 'p$i', name: 'S$i')];
+    final plan = TournamentPlan.draw(TournamentFormat.leagueKnockout, ps,
+        options: const PlanOptions(groupCount: 2, groupSize: null));
+    expect(plan.groups.length, 2);
+    expect(plan.hasMultipleGroups, isTrue);
+    expect(plan.fixtures.length, 12, reason: '2 × (4 Spieler jeder gegen jeden) = 2 × 6');
+    expect(plan.options.advancePerGroup, 0);
+    expect(plan.playable.first.label, startsWith('Gruppe '));
+    // Kein Spiel zwischen den Gruppen
+    for (final f in plan.fixtures) {
+      expect(plan.groups[f.group!].playerIds, containsAll([f.homeId, f.awayId]));
+    }
+    while (plan.phase == PlanPhase.groups) {
+      final m = plan.playable.first;
+      final aBetter = int.parse(m.aId.substring(1)) < int.parse(m.bId.substring(1));
+      plan.reportResult(m.id, aBetter ? m.aId : m.bId, legsA: aBetter ? 2 : 1, legsB: aBetter ? 1 : 2);
+    }
+    expect(plan.tables().length, 2);
+    expect(plan.phase, PlanPhase.knockout);
+    // Alle 8 im Baum; jeder Gruppensieger spielt gegen einen Gruppenletzten
+    final ids = plan.bracket!.matches.expand((m) => m.playerIds).toSet();
+    expect(ids.length, 8);
+    final firsts = {for (final t in plan.tables()) t.first.playerId};
+    final lasts = {for (final t in plan.tables()) t.last.playerId};
+    for (final m in plan.bracket!.roundMatches('W', 1)) {
+      final pair = {m.a.playerId, m.b.playerId};
+      if (pair.any(firsts.contains)) expect(pair.any(lasts.contains), isTrue, reason: '$pair');
+    }
+    // Speichern/Laden behält die Gruppen
+    final copy = TournamentPlan.fromJson(plan.toJson());
+    expect(copy.groups.length, 2);
+  });
+
+  test('Liga ohne Gruppenwahl bleibt eine Liga', () {
+    final ps = [for (var i = 1; i <= 6; i++) Participant(id: 'p$i', name: 'S$i')];
+    final plan = TournamentPlan.draw(TournamentFormat.leagueKnockout, ps,
+        options: const PlanOptions(groupSize: 4, advancePerGroup: 2));
+    expect(plan.groups.length, 1);
+    expect(plan.playable.first.label, startsWith('Liga · '));
+  });
 }

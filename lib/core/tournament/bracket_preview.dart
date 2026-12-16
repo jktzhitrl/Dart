@@ -20,8 +20,11 @@ class BracketPreview {
     if (adv <= 0) {
       // Alle kommen weiter: Setzung nach Tabellenplatz in der Liga.
       final n = plan.groups.fold<int>(0, (s, g) => s + g.playerIds.length);
+      // Mehrere Gruppen: erst alle Gruppensieger, dann alle Zweiten …;
+      // innerhalb eines Platzes entscheiden Punkte und Legs.
+      final g = plan.groups.length;
       for (var i = 1; i <= n; i++) {
-        slots.add(('ph:$i', single ? 'Platz $i' : 'Platz $i (Gruppen)'));
+        slots.add(('ph:$i', single ? 'Platz $i' : '${(i - 1) ~/ g + 1}. Platz · Nr. $i'));
       }
     } else {
       for (var r = 1; r <= adv; r++) {
