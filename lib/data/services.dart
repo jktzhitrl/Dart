@@ -71,6 +71,8 @@ class TournamentService {
     MatchFormat? groupFormat,
     bool isPublic = true,
     bool openSignup = false,
+    bool autoBoards = false,
+    bool isTest = false,
     int boardCount = 2,
   }) async {
     _require(by.role, Permission.createTournament);
@@ -88,6 +90,8 @@ class TournamentService {
       createdAt: DateTime.now().toUtc(),
       boards: [for (var i = 1; i <= boardCount; i++) BoardInfo('b$i', 'Board $i')],
       openSignup: isPublic && openSignup,
+      autoBoards: autoBoards,
+      isTest: isTest,
     );
     final saved = await repo.saveTournament(t);
     await repo.setMember(saved.id, TournamentMember(by.uid, by.displayName, Role.director));
@@ -284,7 +288,151 @@ class TournamentService {
     final saved = await repo.saveTournament(
         t.copyWith(published: true, status: TournamentStatus.running));
     await _log(by, 'tournament.publish', tournamentId: t.id);
+    if (saved.autoBoards) return fillBoards(by, saved);
     return saved;
+  }
+
+  /// Legt ein komplettes Testturnier an: öffentliche Teilnehmerliste mit
+  /// [players] Testspielern, ausgelost und veröffentlicht, Boards automatisch belegt.
+  Future<TournamentRecord> createTestTournament(
+    AppUser by, {
+    int players = 16,
+    TournamentFormat format = TournamentFormat.leagueKnockout,
+    int groups = 2,
+    int boards = 2,
+    Random? rng,
+  }) async {
+    _require(by.role, Permission.createTournament);
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    var t = await create(by,
+        name: 'Testturnier ${two(now.day)}.${two(now.month)}. ${two(now.hour)}:${two(now.minute)}',
+        format: format,
+        gameType: GameType.x501,
+        rules: X01Rules(format: MatchFormat.bestOfLegs(5)),
+        groupFormat: format.hasGroupStage ? MatchFormat.fixedLegs(3) : null,
+        isPublic: true,
+        autoBoards: true,
+        isTest: true,
+        boardCount: boards);
+    final names = [...testPlayerNames]..shuffle(rng ?? Random());
+    t = await repo.saveTournament(t.copyWith(registrations: [
+      for (var i = 0; i < players; i++)
+        Participant(id: 'test${i + 1}', name: i < names.length ? names[i] : 'Testspieler ${i + 1}'),
+    ]));
+    t = await draw(by, t,
+        options: PlanOptions(
+          groupCount: format.hasGroupStage && groups > 1 ? groups : null,
+          groupSize: format.hasGroupStage && groups > 1 ? null : (format == TournamentFormat.groupsKnockout ? 4 : 0),
+          advancePerGroup: format == TournamentFormat.groupsKnockout ? 2 : 0,
+        ),
+        rng: rng);
+    await _log(by, 'tournament.testCreate', tournamentId: t.id, detail: '$players Spieler');
+    return publish(by, t);
+  }
+
+  static const testPlayerNames = [
+    'Anna', 'Ben', 'Carla', 'David', 'Emma', 'Felix', 'Greta', 'Hannes', 'Ida', 'Jonas',
+    'Klara', 'Lukas', 'Mia', 'Noah', 'Olga', 'Paul', 'Rosa', 'Simon', 'Tina', 'Uwe',
+    'Vera', 'Willi', 'Xenia', 'Yannik', 'Zoe', 'Bruno', 'Frieda', 'Karl', 'Lotte', 'Max',
+    'Nele', 'Otto',
+  ];
+
+  /// Belegt alle freien Boards mit den nächsten spielbaren Begegnungen
+  /// (Gruppenspiele nur auf dem Board ihrer Gruppe).
+  Future<TournamentRecord> fillBoards(AppUser by, TournamentRecord t) async {
+    _require(await roleIn(by, t), Permission.startMatch);
+    final fresh = await repo.watchTournament(t.id).first;
+    if (fresh == null || fresh.trash != null || !fresh.published || fresh.plan == null) return t;
+    final matches = await repo.watchMatches(tournamentId: fresh.id).first;
+    final (boards, created) = _autoStart(fresh, matches, by.uid);
+    if (created.isEmpty) return fresh;
+    return repo.commitTournamentMatches(
+      fresh.copyWith(boards: boards),
+      create: created,
+      audit: _auditEntry(by, 'board.autoStart', tournamentId: fresh.id,
+          detail: created.map((m) => m.players.map((p) => p.name).join(' – ')).join(', ')),
+    );
+  }
+
+  /// Leitung schaltet die automatische Board-Belegung ein/aus.
+  Future<TournamentRecord> setAutoBoards(AppUser by, TournamentRecord t, bool on) async {
+    _require(await roleIn(by, t), Permission.assignMatches);
+    final saved = await repo.saveTournament(t.copyWith(autoBoards: on));
+    await _log(by, 'tournament.autoBoards', tournamentId: t.id, detail: on ? 'an' : 'aus');
+    return on ? fillBoards(by, saved) : saved;
+  }
+
+  /// Nächste Begegnungen für freie Boards (ohne Ruhepause, Spieler dürfen nicht
+  /// gleichzeitig an zwei Boards stehen).
+  (List<BoardInfo>, List<MatchRecord>) _autoStart(
+      TournamentRecord t, List<MatchRecord> matches, String scorerUid) {
+    final plan = t.plan;
+    if (plan == null || !t.published || plan.isComplete) return (t.boards, const []);
+    final running = matches.where((m) =>
+        m.status != MatchStatus.confirmed && m.status != MatchStatus.voided).toList();
+    final runningPlanIds = running.map((m) => m.planMatchId).toSet();
+    final ready = [
+      for (final pm in plan.playable)
+        if (!runningPlanIds.contains(pm.id))
+          PendingMatch(pm.id, pm.round, pm.playerIds, allowedBoardIds: t.allowedBoardIdsFor(pm.id))
+    ];
+    final assignments = const BoardScheduler(minRest: Duration.zero).assign(
+      ready: ready,
+      boards: [for (final b in t.boards) Board(id: b.id, name: b.name, currentMatchId: b.currentMatchId)],
+      playingNow: running.expand((m) => m.players.map((p) => p.id)).toSet(),
+    );
+    if (assignments.isEmpty) return (t.boards, const []);
+    final byId = {for (final pm in plan.playable) pm.id: pm};
+    final created = <MatchRecord>[];
+    final boardMatch = <String, String>{};
+    for (final a in assignments) {
+      final m = _newMatch(t, byId[a.matchId]!, boardId: a.boardId, scorerUid: scorerUid);
+      created.add(m);
+      boardMatch[a.boardId] = m.id;
+    }
+    return (
+      [
+        for (final b in t.boards)
+          if (boardMatch.containsKey(b.id)) BoardInfo(b.id, b.name, currentMatchId: boardMatch[b.id]) else b,
+      ],
+      created,
+    );
+  }
+
+  MatchRecord _newMatch(TournamentRecord t, PlanMatch pm,
+      {String? boardId, required String scorerUid, int firstStarter = 0}) {
+    final names = t.plan!.names;
+    final players = [for (final id in pm.playerIds) MatchPlayer(id, names[id] ?? id)];
+    final now = DateTime.now().toUtc();
+    return MatchRecord(
+      id: newId('m'),
+      tournamentId: t.id,
+      planMatchId: pm.id,
+      gameType: t.gameType,
+      players: players,
+      status: MatchStatus.live,
+      boardId: boardId,
+      scorerUid: scorerUid,
+      version: 0,
+      createdAt: now,
+      updatedAt: now,
+      isPublic: t.isPublic,
+      x01: t.gameType.isX01
+          ? X01Match(
+              rules: t
+                  .rulesFor(groupPhase: t.plan!.isGroupMatch(pm.id))
+                  .copyWith(startScore: t.gameType.startScore),
+              playerIds: players.map((p) => p.id).toList(),
+              firstStarter: firstStarter)
+          : null,
+      cricket: t.gameType == GameType.cricket
+          ? CricketMatch(playerIds: players.map((p) => p.id).toList())
+          : null,
+      clock: t.gameType == GameType.aroundTheClock
+          ? AroundTheClockMatch(playerIds: players.map((p) => p.id).toList())
+          : null,
+    );
   }
 
   /// Startet eine Begegnung des Turniers (legt die Begegnung an, belegt das Board).
@@ -307,7 +455,6 @@ class TournamentService {
     if (planned == null || planned.aId != pm.aId || planned.bId != pm.bId) {
       throw VersionConflict('Die Begegnung hat sich geändert.');
     }
-    final names = t.plan!.names;
     final existing = await repo.watchMatches(tournamentId: t.id).first;
     if (existing.any((m) => m.planMatchId == pm.id && m.status != MatchStatus.confirmed)) {
       throw StateError('Diese Begegnung läuft bereits.');
@@ -315,36 +462,7 @@ class TournamentService {
     if (boardId != null && !t.boards.any((b) => b.id == boardId && b.currentMatchId == null)) {
       throw StateError('Dieses Board ist belegt oder existiert nicht.');
     }
-    final players = [for (final id in pm.playerIds) MatchPlayer(id, names[id] ?? id)];
-    final now = DateTime.now().toUtc();
-    final m = MatchRecord(
-      id: newId('m'),
-      tournamentId: t.id,
-      planMatchId: pm.id,
-      gameType: t.gameType,
-      players: players,
-      status: MatchStatus.live,
-      boardId: boardId,
-      scorerUid: scorerUid ?? by.uid,
-      version: 0,
-      createdAt: now,
-      updatedAt: now,
-      isPublic: t.isPublic,
-      x01: t.gameType.isX01
-          ? X01Match(
-              rules: t
-                  .rulesFor(groupPhase: t.plan!.isGroupMatch(pm.id))
-                  .copyWith(startScore: t.gameType.startScore),
-              playerIds: players.map((p) => p.id).toList(),
-              firstStarter: firstStarter)
-          : null,
-      cricket: t.gameType == GameType.cricket
-          ? CricketMatch(playerIds: players.map((p) => p.id).toList())
-          : null,
-      clock: t.gameType == GameType.aroundTheClock
-          ? AroundTheClockMatch(playerIds: players.map((p) => p.id).toList())
-          : null,
-    );
+    final m = _newMatch(t, planned, boardId: boardId, scorerUid: scorerUid ?? by.uid, firstStarter: firstStarter);
     await repo.commitTournamentMatches(
       t.copyWith(boards: [
         for (final board in t.boards)
@@ -431,13 +549,22 @@ class TournamentService {
     }
     final (legsA, legsB) = m.legsScore;
     plan.reportResult(m.planMatchId!, m.winnerId!, legsA: legsA, legsB: legsB);
+    var next = t.copyWith(
+      plan: plan,
+      boards: _releaseBoards(t, {m.id}),
+      status: plan.isComplete ? TournamentStatus.finished : TournamentStatus.running,
+    );
+    var created = const <MatchRecord>[];
+    if (t.autoBoards && !plan.isComplete) {
+      final others = (await repo.watchMatches(tournamentId: tid).first).where((x) => x.id != m.id).toList();
+      final (boards, auto) = _autoStart(next, others, by.uid);
+      next = next.copyWith(boards: boards);
+      created = auto;
+    }
     return repo.commitTournamentMatches(
-      t.copyWith(
-        plan: plan,
-        boards: _releaseBoards(t, {m.id}),
-        status: plan.isComplete ? TournamentStatus.finished : TournamentStatus.running,
-      ),
+      next,
       update: [confirmed],
+      create: created,
       audit: _auditEntry(by, 'match.confirm', tournamentId: tid, matchId: m.id),
     );
   }

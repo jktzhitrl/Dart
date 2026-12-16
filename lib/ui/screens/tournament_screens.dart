@@ -27,6 +27,7 @@ import 'result_correction.dart';
 import 'new_match_screen.dart';
 import 'scoring_screen.dart';
 import '../widgets/glass.dart';
+import '../widgets/test_tools.dart';
 
 const String _baseUrl = String.fromEnvironment('APP_BASE_URL');
 
@@ -85,11 +86,31 @@ class TournamentListScreen extends StatelessWidget {
             Row(children: [
               Expanded(child: Text('Turniere', style: Theme.of(context).textTheme.headlineSmall)),
               if (user.role == Role.admin)
-                IconButton(
-                  tooltip: 'Turnier-Papierkorb',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => Navigator.push(context,
-                      MaterialPageRoute<void>(builder: (_) => const _TournamentTrashScreen())),
+                PopupMenuButton<String>(
+                  key: const Key('adminMenu'),
+                  tooltip: 'Papierkorb und Testturnier',
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (v) async {
+                    final nav = Navigator.of(context);
+                    if (v == 'trash') {
+                      nav.push(MaterialPageRoute<void>(builder: (_) => const _TournamentTrashScreen()));
+                    } else {
+                      final t = await showCreateTestTournament(context);
+                      if (t != null) {
+                        nav.push(MaterialPageRoute(builder: (_) => TournamentDetailScreen(id: t.id)));
+                      }
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                        key: Key('testTournament'),
+                        value: 'test',
+                        child: ListTile(leading: Icon(Icons.science_outlined), title: Text('Testturnier anlegen'))),
+                    PopupMenuItem(
+                        key: Key('trashMenu'),
+                        value: 'trash',
+                        child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Turnier-Papierkorb'))),
+                  ],
                 ),
               OutlinedButton.icon(
                 key: const Key('joinByCode'),
@@ -266,6 +287,7 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
   MatchFormat? _groupFormat;
   bool _public = true;
   bool _openSignup = true;
+  bool _autoBoards = true;
   int _boards = 2;
   bool _busy = false;
 
@@ -291,6 +313,7 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
             groupFormat: _format.hasGroupStage ? _groupFormat : null,
             isPublic: _public,
             openSignup: _openSignup,
+            autoBoards: _autoBoards,
             boardCount: _boards,
           );
       if (!mounted) return;
@@ -362,6 +385,14 @@ class _TournamentCreateScreenState extends State<TournamentCreateScreen> {
           title: const Text('Öffentlich (für Zuschauer sichtbar)'),
           value: _public,
           onChanged: (v) => setState(() => _public = v),
+        ),
+        SwitchListTile(
+          key: const Key('autoBoardsCreate'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Boards automatisch belegen'),
+          subtitle: const Text('Nach jedem Ergebnis startet am Board das nächste Spiel'),
+          value: _autoBoards,
+          onChanged: (v) => setState(() => _autoBoards = v),
         ),
         if (_public)
           SwitchListTile(
@@ -623,6 +654,7 @@ class _Overview extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 12),
+      SimulatorCard(t: t, role: role),
       if (t.status == TournamentStatus.registration && onSignIn != null)
         t.guestSignupOpen
             ? TextButton.icon(
@@ -1642,6 +1674,7 @@ class _MatchesTab extends StatelessWidget {
       builder: (context, snap) {
         final list = snap.data ?? const <MatchRecord>[];
         return ListView(padding: const EdgeInsets.all(16), children: [
+          SimulatorCard(t: t, role: role),
           if (t.boards.isNotEmpty)
             GlassCard(
               child: Padding(
@@ -1659,6 +1692,7 @@ class _MatchesTab extends StatelessWidget {
                           ? 'frei'
                           : list.where((m) => m.id == b.currentMatchId).map((m) => m.players.map((p) => p.name).join(' – ')).firstOrNull ?? 'belegt'),
                     ),
+                  AutoBoardsControls(t: t, role: role),
                 ]),
               ),
             ),

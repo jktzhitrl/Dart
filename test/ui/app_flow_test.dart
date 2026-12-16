@@ -274,7 +274,9 @@ void main() {
     await tester.tap(find.byKey(const Key('confirmTournamentTrash')));
     await settle(tester);
     expect(find.text(tournament.name), findsNothing);
-    await tester.tap(find.byTooltip('Turnier-Papierkorb'));
+    await tester.tap(find.byKey(const Key('adminMenu')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('trashMenu')));
     await settle(tester);
     expect(find.text(tournament.name), findsOneWidget);
     await tester.tap(find.byKey(Key('restore-${tournament.id}')));
