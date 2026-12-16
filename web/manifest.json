@@ -1,11 +1,11 @@
 {
-    "name": "Darts Tournament Manager Pro",
-    "short_name": "Darts Manager",
+    "name": "HSG Wolfen 2000 · Darts",
+    "short_name": "HSG Darts",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0A0E0B",
-    "theme_color": "#2ECC71",
-    "description": "Darts Tournament Manager Pro",
+    "background_color": "#0B1D4D",
+    "theme_color": "#0B1D4D",
+    "description": "Darts-Turniere der HSG Wolfen 2000",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [

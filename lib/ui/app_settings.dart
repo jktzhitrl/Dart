@@ -14,6 +14,22 @@ enum AppPalette {
   const AppPalette(this.label, this.accent, this.accentDim);
 }
 
+/// Grundstil der Oberfläche.
+enum AppStyle {
+  /// Vereinsdesign der HSG Wolfen 2000: Navy und Gelb, Oswald-Überschriften (Standard).
+  club('Verein', Icons.shield_outlined),
+
+  /// Schlichter Material-Stil mit frei wählbarem Farbthema.
+  standard('Standard', Icons.dashboard_outlined),
+
+  /// Durchscheinende, unscharfe Flächen auf farbigem Hintergrund.
+  glass('Glas', Icons.blur_on);
+
+  final String label;
+  final IconData icon;
+  const AppStyle(this.label, this.icon);
+}
+
 /// Darstellung des Scoreboards.
 enum ScoreLayout {
   /// Große Karten je Spieler (Standard).
@@ -42,13 +58,13 @@ class AppSettings extends ChangeNotifier {
   AppSettings._();
   static final AppSettings instance = AppSettings._();
 
-  /// Standardwerte für Geräte ohne gespeicherte Auswahl: Der Glas-Stil ist an.
-  static const bool defaultGlass = true;
+  /// Standardstil für Geräte ohne gespeicherte Auswahl: das Vereinsdesign.
+  static const AppStyle defaultStyle = AppStyle.club;
 
-  /// Setzt auf die Standardwerte der App zurück (Glas an).
+  /// Setzt auf die Standardwerte der App zurück (Vereinsdesign).
   static void resetToDefaults() {
     resetForTests();
-    instance._glass = defaultGlass;
+    instance._style = defaultStyle;
   }
 
   /// Für Tests: schlichte Basiswerte (Standard-Stil, damit Widget-Tests ohne Unschärfe laufen).
@@ -59,7 +75,7 @@ class AppSettings extends ChangeNotifier {
     s._layout = ScoreLayout.classic;
     s._animations = true;
     s._liveGrid = false;
-    s._glass = false;
+    s._style = AppStyle.standard;
   }
 
   AppPalette _palette = AppPalette.green;
@@ -67,15 +83,21 @@ class AppSettings extends ChangeNotifier {
   ScoreLayout _layout = ScoreLayout.classic;
   bool _animations = true;
   bool _liveGrid = false;
-  bool _glass = defaultGlass;
+  AppStyle _style = defaultStyle;
 
   AppPalette get palette => _palette;
   ThemeMode get themeMode => _themeMode;
   ScoreLayout get layout => _layout;
   bool get animations => _animations;
 
+  /// Gewählter Grundstil.
+  AppStyle get style => _style;
+
   /// Glas-Stil: durchscheinende, unscharfe Flächen auf farbigem Hintergrund.
-  bool get glass => _glass;
+  bool get glass => _style == AppStyle.glass;
+
+  /// Vereinsdesign (Navy/Gelb) – die Farbthemen gelten hier nicht.
+  bool get club => _style == AppStyle.club;
 
   /// Live-Übersicht als Raster (mehrere Spiele nebeneinander).
   bool get liveGrid => _liveGrid;
@@ -88,7 +110,7 @@ class AppSettings extends ChangeNotifier {
   static const _kLayout = 'ui_layout';
   static const _kAnim = 'ui_anim';
   static const _kGrid = 'ui_live_grid';
-  static const _kGlass = 'ui_glass';
+  static const _kStyle = 'ui_style';
 
   Future<void> load() async {
     try {
@@ -98,7 +120,8 @@ class AppSettings extends ChangeNotifier {
       _layout = ScoreLayout.values.asNameMap()[p.getString(_kLayout)] ?? _layout;
       _animations = p.getBool(_kAnim) ?? _animations;
       _liveGrid = p.getBool(_kGrid) ?? _liveGrid;
-      _glass = p.getBool(_kGlass) ?? _glass;
+      // Frühere Glas-Auswahl gilt nicht mehr: Ohne neue Auswahl startet das Vereinsdesign.
+      _style = AppStyle.values.asNameMap()[p.getString(_kStyle)] ?? _style;
       notifyListeners();
     } catch (_) {
       // Ohne Speicher gelten die Standardwerte.
@@ -137,8 +160,11 @@ class AppSettings extends ChangeNotifier {
     return _save((p) => p.setBool(_kGrid, v));
   }
 
-  Future<void> setGlass(bool v) {
-    _glass = v;
-    return _save((p) => p.setBool(_kGlass, v));
+  Future<void> setStyle(AppStyle v) {
+    _style = v;
+    return _save((p) => p.setString(_kStyle, v.name));
   }
+
+  /// Kurzform: Glas an (sonst Standard).
+  Future<void> setGlass(bool v) => setStyle(v ? AppStyle.glass : AppStyle.standard);
 }

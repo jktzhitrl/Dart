@@ -30,3 +30,24 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/NotoSans-Regular.ttf
+    - assets/images/hsg_logo.png
+  # Vereinsschriften wie auf der Webseite der HSG Wolfen 2000 (SIL Open Font License)
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-400.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-500.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-600.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-700.ttf
+          weight: 700
+    - family: Oswald
+      fonts:
+        - asset: assets/fonts/Oswald-500.ttf
+          weight: 500
+        - asset: assets/fonts/Oswald-600.ttf
+          weight: 600
+        - asset: assets/fonts/Oswald-700.ttf
+          weight: 700

@@ -7,10 +7,12 @@ import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../data/services.dart';
 import '../theme.dart';
+import 'director_screen.dart';
 import 'live_screen.dart';
 import 'new_match_screen.dart';
 import 'stats_screens.dart';
 import 'tournament_screens.dart';
+import '../widgets/club.dart';
 import '../widgets/glass.dart';
 
 /// Dashboard + persönliches Spielerportal.
@@ -37,6 +39,10 @@ class DashboardScreen extends StatelessWidget {
               : matches.where((m) => m.isFinished && m.players.any((p) => p.id == pid)).toList();
 
           return ListView(padding: const EdgeInsets.all(16), children: [
+            if (AppColors.isClub) ...[
+              const ClubBrand(subtitle: 'Darts-Turniere'),
+              const SizedBox(height: 20),
+            ],
             Text('Hallo ${user.displayName}', style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -61,6 +67,9 @@ class DashboardScreen extends StatelessWidget {
                 ),
             ]),
             const SizedBox(height: 20),
+            if (user.role == Role.admin || user.role == Role.director) ...[
+              _DirectorPanel(tournaments: tournaments, matches: matches),
+            ],
             if (pid != null) ...[
               const _SectionTitle('Meine nächsten Spiele'),
               _NextMatches(tournaments: mine, playerId: pid, matches: matches),
@@ -117,13 +126,58 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
+/// Schnellzugriff auf die Turnierleitung laufender Turniere (Admins/Leitung).
+class _DirectorPanel extends StatelessWidget {
+  final List<TournamentRecord> tournaments;
+  final List<MatchRecord> matches;
+  const _DirectorPanel({required this.tournaments, required this.matches});
+
+  @override
+  Widget build(BuildContext context) {
+    final active = tournaments
+        .where((t) => t.trash == null && t.published && t.status != TournamentStatus.finished)
+        .toList();
+    if (active.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const _SectionTitle('Turnierleitung'),
+      for (final t in active)
+        Builder(builder: (context) {
+          final own = matches.where((m) => m.tournamentId == t.id);
+          final open = own.where((m) => m.status != MatchStatus.confirmed && m.status != MatchStatus.voided);
+          final toConfirm = open.where((m) => m.isFinished).length;
+          final live = open.length - toConfirm;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: GlassCard(
+              child: ListTile(
+                key: Key('directorTile-${t.id}'),
+                leading: Icon(Icons.space_dashboard_outlined, color: AppColors.accent),
+                title: Text(t.name, overflow: TextOverflow.ellipsis),
+                subtitle: Text('$live laufen · $toConfirm zu bestätigen'),
+                trailing: toConfirm > 0
+                    ? Badge(
+                        label: Text('$toConfirm'),
+                        backgroundColor: AppColors.isClub ? AppColors.gelb : AppColors.warning,
+                        textColor: AppColors.navy,
+                        child: const Icon(Icons.chevron_right),
+                      )
+                    : const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute<void>(builder: (_) => DirectorScreen(tournamentId: t.id))),
+              ),
+            ),
+          );
+        }),
+      const SizedBox(height: 12),
+    ]);
+  }
+}
+
 class _SectionTitle extends StatelessWidget {
   final String text;
   const _SectionTitle(this.text);
   @override
-  Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(text, style: Theme.of(context).textTheme.titleMedium));
+  Widget build(BuildContext context) => SectionHeading(text, padding: const EdgeInsets.only(bottom: 10));
 }
 
 class _NextMatches extends StatelessWidget {
