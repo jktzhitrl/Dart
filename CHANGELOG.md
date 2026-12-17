@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ungleich große Gruppen (z. B. 7 Teams: 4er- und 3er-Gruppe, alle kommen weiter): Bei gleichem Tabellenplatz geht die größere Gruppe vor. Der Sieger der 4er-Gruppe bekommt damit immer das Freilos im Viertelfinale, der Sieger der 3er-Gruppe spielt gegen den Letzten der 4er-Gruppe. Die Turnierbaum-Vorschau zeigt das schon während der Gruppenphase („Gruppe A · Platz 1“ mit Freilos).
+
 - Neues Design im Stil der HSG Wolfen 2000 (Standard für alle Geräte): Navy und Gelb wie auf der Vereinswebseite, Überschriften in Oswald, Text in Inter, Wappen auf Anmeldung und Dashboard, Kopfzeilen mit gelber Linie, Abschnittsüberschriften mit gelbem Balken. App-Name und Symbol (Startbildschirm/Favicon) mit Wappen. Unter Einstellungen → Darstellung → Stil lassen sich weiterhin „Standard“ und „Glas“ wählen.
 - Turnierleitung (eigene Seite, für Admins und Turnierleitung): Kennzahlen (laufen, zu prüfen, warten, fertig, freie Boards), Ergebnisse bestätigen (einzeln oder alle), alle Boards mit Live-Restpunkten und Legs, Spiel an freiem Board starten, Warteschlange der nächsten Begegnungen mit Hinweis, wer gerade spielt. Erreichbar über Dashboard → „Turnierleitung“, im Turnier über „Turnierleitung öffnen“ oder das Symbol oben rechts. Auf Tablet/PC zweispaltig.
 

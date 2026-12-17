@@ -19,8 +19,12 @@ class Qualifier {
   final int points;
   final int legDiff;
   final int legsFor;
+
+  /// Anzahl Spieler der Gruppe: Bei ungleich großen Gruppen geht bei gleichem
+  /// Platz die größere Gruppe vor (mehr Spiele bestritten).
+  final int groupSize;
   const Qualifier(this.playerId, this.group, this.rankInGroup,
-      {this.points = 0, this.legDiff = 0, this.legsFor = 0});
+      {this.points = 0, this.legDiff = 0, this.legsFor = 0, this.groupSize = 0});
 }
 
 /// Gruppenphase mit anschließender K.-o.-Runde.
@@ -90,7 +94,7 @@ class GroupStage {
         for (var gi = 0; gi < tables.length; gi++)
           for (final row in advance <= 0 ? tables[gi] : tables[gi].take(advance))
             Qualifier(row.playerId, gi, row.rank,
-                points: row.points, legDiff: row.legDiff, legsFor: row.legsFor),
+                points: row.points, legDiff: row.legDiff, legsFor: row.legsFor, groupSize: tables[gi].length),
       ];
 
   /// Positionsliste für den K.-o.-Baum: Gruppensieger werden gesetzt, Gruppenzweite
@@ -107,8 +111,12 @@ class GroupStage {
         if (c != 0) return c;
         if (bySeedStats) {
           // Alle kommen weiter: gruppenübergreifend nach Ergebnis setzen
-          // (1. gegen Letzten, 2. gegen Vorletzten, ...).
-          var d = b.points.compareTo(a.points);
+          // (1. gegen Letzten, 2. gegen Vorletzten, ...). Bei ungleich großen
+          // Gruppen geht bei gleichem Platz die größere Gruppe vor – z. B. bei
+          // 4er- und 3er-Gruppe bekommt der Sieger der 4er-Gruppe das Freilos.
+          var d = b.groupSize.compareTo(a.groupSize);
+          if (d != 0) return d;
+          d = b.points.compareTo(a.points);
           if (d != 0) return d;
           d = b.legDiff.compareTo(a.legDiff);
           if (d != 0) return d;

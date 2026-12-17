@@ -19,12 +19,19 @@ class BracketPreview {
     final single = plan.groups.length == 1;
     if (adv <= 0) {
       // Alle kommen weiter: Setzung nach Tabellenplatz in der Liga.
-      final n = plan.groups.fold<int>(0, (s, g) => s + g.playerIds.length);
       // Mehrere Gruppen: erst alle Gruppensieger, dann alle Zweiten …;
-      // innerhalb eines Platzes entscheiden Punkte und Legs.
-      final g = plan.groups.length;
-      for (var i = 1; i <= n; i++) {
-        slots.add(('ph:$i', single ? 'Platz $i' : '${(i - 1) ~/ g + 1}. Platz · Nr. $i'));
+      // bei gleichem Platz geht die größere Gruppe vor, sonst entscheiden
+      // Punkte und Legs.
+      final maxSize = plan.groups.fold<int>(0, (m, g) => g.playerIds.length > m ? g.playerIds.length : m);
+      var i = 0;
+      for (var r = 1; r <= maxSize; r++) {
+        final at = [for (final g in plan.groups) if (g.playerIds.length >= r) g]
+          ..sort((a, b) => b.playerIds.length.compareTo(a.playerIds.length));
+        for (final g in at) {
+          i++;
+          final sameSize = at.where((o) => o.playerIds.length == g.playerIds.length).length;
+          slots.add(('ph:$i', single ? 'Platz $i' : sameSize > 1 ? '$r. Platz · Nr. $i' : '${g.name} · Platz $r'));
+        }
       }
     } else {
       for (var r = 1; r <= adv; r++) {
