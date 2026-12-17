@@ -1,4 +1,5 @@
 import 'package:darts_tournament_manager/core/models/rules.dart';
+import 'package:darts_tournament_manager/core/tournament/bracket_preview.dart';
 import 'package:darts_tournament_manager/core/tournament/participant.dart';
 import 'package:darts_tournament_manager/core/tournament/tournament_plan.dart';
 import 'package:darts_tournament_manager/core/x01/x01_match.dart';
@@ -114,4 +115,59 @@ void main() {
     expect(plan.groups.length, 1);
     expect(plan.playable.first.label, startsWith('Liga · '));
   });
+
+  for (final format in [TournamentFormat.leagueKnockout, TournamentFormat.groupsKnockout]) {
+    test('7 Teams in 4er- und 3er-Gruppe: Sieger der 4er-Gruppe bekommt das Freilos (${format.name})', () {
+      final ps = [for (var i = 1; i <= 7; i++) Participant(id: 'p$i', name: 'Team $i')];
+      final plan = TournamentPlan.draw(format, ps,
+          options: const PlanOptions(groupCount: 2, groupSize: null, advancePerGroup: 0));
+      final sizes = plan.groups.map((g) => g.playerIds.length).toList()..sort();
+      expect(sizes, [3, 4]);
+      final big = plan.groups.firstWhere((g) => g.playerIds.length == 4).playerIds;
+      final small = plan.groups.firstWhere((g) => g.playerIds.length == 3).playerIds;
+      // Vorschau: Freilos für den Sieger der 4er-Gruppe
+      final prev = BracketPreview.of(plan)!;
+      final byeSlot = prev.bracket.roundMatches('W', 1).firstWhere((m) => m.isBye);
+      final byeLabel = prev.names[byeSlot.a.playerId ?? byeSlot.b.playerId];
+      final bigName = plan.groups.firstWhere((g) => g.playerIds.length == 4).name;
+      expect(byeLabel, '$bigName · Platz 1');
+
+      // 4er-Gruppe knapp: a schlägt b und c, verliert gegen d (Sieger mit 4 Punkten, alles 2:1).
+      final a = big[0], b = big[1], c = big[2], d = big[3];
+      final bigWins = {('$a$b'): a, ('$a$c'): a, ('$a$d'): d, ('$b$c'): b, ('$b$d'): b, ('$c$d'): c};
+      // 3er-Gruppe deutlich: Sieger gewinnt beide Spiele 3:0 (ebenfalls 4 Punkte, bessere Leg-Differenz).
+      while (plan.phase == PlanPhase.groups) {
+        final m = plan.playable.first;
+        String winner;
+        int la, lb;
+        if (big.contains(m.aId)) {
+          winner = bigWins['${m.aId}${m.bId}'] ?? bigWins['${m.bId}${m.aId}']!;
+          la = winner == m.aId ? 2 : 1;
+          lb = 3 - la;
+        } else {
+          winner = small.indexOf(m.aId) < small.indexOf(m.bId) ? m.aId : m.bId;
+          la = winner == m.aId ? 3 : 0;
+          lb = 3 - la;
+        }
+        plan.reportResult(m.id, winner, legsA: la, legsB: lb);
+      }
+      final tBig = plan.tables().firstWhere((t) => t.length == 4);
+      final tSmall = plan.tables().firstWhere((t) => t.length == 3);
+      expect(tBig.first.playerId, a);
+      expect(tBig.first.points, tSmall.first.points, reason: 'gleich viele Punkte');
+      expect(tSmall.first.legDiff, greaterThan(tBig.first.legDiff));
+
+      expect(plan.phase, PlanPhase.knockout);
+      final r1 = plan.bracket!.roundMatches('W', 1).toList();
+      final bye = r1.where((m) => m.isBye).single;
+      expect({bye.a.playerId, bye.b.playerId}..remove(null), {a}, reason: 'Freilos für den Sieger der 4er-Gruppe');
+      // Die übrigen 6 spielen das Viertelfinale
+      final playing = r1.where((m) => !m.isBye).expand((m) => [m.a.playerId, m.b.playerId]).toSet();
+      expect(playing.length, 6);
+      expect(playing, isNot(contains(a)));
+      // Sieger der 3er-Gruppe gegen Letzten der 4er-Gruppe
+      final m2 = r1.firstWhere((m) => m.a.playerId == tSmall.first.playerId || m.b.playerId == tSmall.first.playerId);
+      expect({m2.a.playerId, m2.b.playerId}, {tSmall.first.playerId, tBig.last.playerId});
+    });
+  }
 }
