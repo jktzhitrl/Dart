@@ -284,6 +284,7 @@ class _DirectorScreenState extends State<DirectorScreen> {
       final top = <Widget>[
         stats,
         const SizedBox(height: 12),
+        KnockoutDistanceControl(t: t, role: _role),
         SimulatorCard(t: t, role: _role),
       ];
       if (!wide) {

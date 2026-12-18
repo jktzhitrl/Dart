@@ -122,6 +122,61 @@ class TournamentService {
     return saved;
   }
 
+  /// Turnierleitung ändert die Distanz der K.-o.-Phase, auch während das
+  /// Turnier läuft (z. B. nach der Gruppenphase). Gilt für alle neuen
+  /// K.-o.-Spiele und für bereits angelegte K.-o.-Spiele, solange sie noch
+  /// nicht entschieden sind und niemand die neue Leg-Zahl schon erreicht hat.
+  /// Gruppenspiele bleiben unverändert. Liefert das Turnier und die Anzahl
+  /// angepasster Spiele.
+  Future<(TournamentRecord, int)> changeKnockoutFormat(
+      AppUser by, TournamentRecord t, MatchFormat format) async {
+    _require(await roleIn(by, t), Permission.assignMatches);
+    if (format.totalLegs != null) {
+      throw ArgumentError('In der K.-o.-Phase gibt es keine feste Leg-Anzahl.');
+    }
+    final fresh = await repo.watchTournament(t.id).first ?? t;
+    if (fresh.status == TournamentStatus.finished || (fresh.plan?.isComplete ?? false)) {
+      throw StateError('Das Turnier ist bereits beendet.');
+    }
+    final saved = await repo.saveTournament(fresh.copyWith(rules: fresh.rules.copyWith(format: format)));
+    var changed = 0;
+    final plan = saved.plan;
+    final matches = await repo.watchMatches(tournamentId: saved.id).first;
+    for (final m in matches) {
+      final x = m.x01;
+      if (x == null || m.planMatchId == null || m.isFinished) continue;
+      if (m.status == MatchStatus.confirmed || m.status == MatchStatus.voided) continue;
+      if (plan != null && plan.isGroupMatch(m.planMatchId!)) continue;
+      if (x.rules.format.legsToWinSet == format.legsToWinSet &&
+          x.rules.format.setsToWin == format.setsToWin &&
+          x.rules.format.totalLegs == null) {
+        continue;
+      }
+      // Laufendes Spiel nur verlängern/verkürzen, wenn dadurch niemand sofort gewinnt.
+      if (x.visits.isNotEmpty) {
+        if (x.rules.format.usesSets || format.usesSets) continue;
+        if (x.state.legsWon.any((l) => l >= format.legsToWinSet)) continue;
+      }
+      await repo.updateMatch(m.id, (cur) {
+        final cx = cur.x01!;
+        if (cur.isFinished) return cur;
+        return cur.copyWith(
+          x01: X01Match(
+            rules: cx.rules.copyWith(format: format),
+            playerIds: cx.playerIds,
+            firstStarter: cx.firstStarter,
+            starterOverrides: cx.starterOverrides,
+            visits: cx.visits,
+          ),
+        );
+      });
+      changed++;
+    }
+    await _log(by, 'tournament.koFormat', tournamentId: t.id,
+        detail: 'K.-o.: First to ${format.legsToWinSet}${format.usesSets ? ' Legs, ${format.setsToWin} Sätze' : ''} · $changed Spiel(e) angepasst');
+    return (saved, changed);
+  }
+
   Future<void> moveToTrash(AppUser by, TournamentRecord tournament) async {
     _require(by.role, Permission.manageRoles);
     if (tournament.trash != null) return;
