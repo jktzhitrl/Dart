@@ -38,6 +38,8 @@ void main() {
       await flow.settle(t);
 
       expect(find.text('Turnierleitung'), findsOneWidget);
+      expect(find.byKey(const Key('koDistance')), findsOneWidget);
+      await t.dragUntilVisible(find.byKey(Key('toConfirm-$first')), find.byType(Scrollable).last, const Offset(0, -200));
       expect(find.byKey(Key('toConfirm-$first')), findsOneWidget);
       await t.scrollUntilVisible(find.byKey(Key('board-${board1.id}')), 200, scrollable: find.byType(Scrollable).last);
       await t.scrollUntilVisible(find.textContaining('Als Nächstes'), 200, scrollable: find.byType(Scrollable).last);
