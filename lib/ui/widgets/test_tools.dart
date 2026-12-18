@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/auth/permissions.dart';
+import '../../core/models/rules.dart';
 import '../../core/tournament/tournament_plan.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
@@ -200,5 +201,83 @@ class AutoBoardsControls extends StatelessWidget {
           ),
         ),
     ]);
+  }
+}
+
+/// Turnierleitung: Distanz der K.-o.-Phase ändern – auch während das Turnier
+/// läuft (z. B. nach der Gruppenphase). Gilt für neue und noch nicht
+/// entschiedene K.-o.-Spiele.
+class KnockoutDistanceControl extends StatelessWidget {
+  final TournamentRecord t;
+  final Role role;
+  const KnockoutDistanceControl({super.key, required this.t, required this.role});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!t.gameType.isX01 || !t.published || t.status == TournamentStatus.finished ||
+        !can(role, Permission.assignMatches)) {
+      return const SizedBox.shrink();
+    }
+    final f = t.rules.format;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GlassCard(
+        child: ListTile(
+          key: const Key('koDistance'),
+          leading: Icon(Icons.straighten, color: AppColors.accent),
+          title: Text(t.format.hasGroupStage ? 'Distanz K.-o.-Phase' : 'Distanz'),
+          subtitle: Text(f.label),
+          trailing: const Icon(Icons.edit),
+          onTap: () => _edit(context),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _edit(BuildContext context) async {
+    var n = [1, 3, 5, 7, 9, 11, 13].contains(t.rules.format.bestOfLegsCount) ? t.rules.format.bestOfLegsCount : 5;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(t.format.hasGroupStage ? 'Distanz K.-o.-Phase' : 'Distanz ändern'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            DropdownButtonFormField<int>(
+              key: const Key('koLegs'),
+              isExpanded: true,
+              value: n,
+              decoration: const InputDecoration(labelText: 'Legs'),
+              items: [
+                for (final v in [1, 3, 5, 7, 9, 11, 13])
+                  DropdownMenuItem(value: v, child: Text(v <= 1 ? 'Best of 1 (1 Leg)' : 'First to ${v ~/ 2 + 1} (Best of $v)')),
+              ],
+              onChanged: (v) => set(() => n = v ?? n),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Gilt sofort für alle neuen K.-o.-Spiele und für laufende K.-o.-Spiele, '
+              'solange noch niemand die neue Leg-Zahl erreicht hat. Gruppenspiele bleiben unverändert.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textDim),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abbrechen')),
+            FilledButton(key: const Key('koSave'), onPressed: () => Navigator.pop(ctx, true), child: const Text('Übernehmen')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final (_, changed) = await context
+          .read<TournamentService>()
+          .changeKnockoutFormat(context.read<AppUser>(), t, MatchFormat.bestOfLegs(n));
+      messenger.showSnackBar(SnackBar(
+          content: Text('Distanz geändert: ${MatchFormat.bestOfLegs(n).label}'
+              '${changed > 0 ? ' · $changed laufende(s) Spiel(e) angepasst' : ''}')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 }

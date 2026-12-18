@@ -673,6 +673,7 @@ class _Overview extends StatelessWidget {
         ),
         const SizedBox(height: 12),
       ],
+      KnockoutDistanceControl(t: t, role: role),
       SimulatorCard(t: t, role: role),
       if (t.status == TournamentStatus.registration && onSignIn != null)
         t.guestSignupOpen
